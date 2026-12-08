@@ -1,0 +1,15 @@
+{
+  "name": "yxl-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "YXL · 专属站点 —— 静态页面 + 零依赖留言后端",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

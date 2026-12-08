@@ -1,5 +1,15 @@
-# Object file
-*.o
+# 依赖
+node_modules/
 
-# Ada Library Information
-*.ali
+# 运行期数据：留言文件含访客信息，不入库
+data/*.json
+data/*.tmp
+
+# 本地开发脚本与临时目录
+tools/
+.tmp/
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db

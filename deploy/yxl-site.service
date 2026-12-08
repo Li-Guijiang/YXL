@@ -1,0 +1,32 @@
+[Unit]
+Description=YXL Site (liguijiang.com/yxl)
+Documentation=https://liguijiang.com/yxl/
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/yxl
+ExecStart=/usr/bin/node server.js
+
+Environment=NODE_ENV=production
+Environment=PORT=8080
+Environment=HOST=127.0.0.1
+Environment=BASE_PATH=
+# 必须修改为自定义强口令，为空时删除接口关闭
+Environment=ADMIN_TOKEN=CHANGE_ME_TO_A_LONG_RANDOM_STRING
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=10
+
+# 基础安全加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/www/yxl/data
+
+[Install]
+WantedBy=multi-user.target
