@@ -117,6 +117,7 @@ export default function MessagesPage() {
 
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [user, setUser] = useState<GitHubUser | null>(() => {
     if (typeof window === "undefined") return null;
     const saved = localStorage.getItem("github_user");
@@ -181,6 +182,7 @@ export default function MessagesPage() {
   // 加载留言：首次加载 + 定时轮询，让其他访客无需刷新即可看到新留言。
   // 页面隐藏时暂停请求，回到前台立即同步一次，避免无效流量。
   const lastSignatureRef = useRef("");
+  const failedRef = useRef(0);
   useEffect(() => {
     let active = true;
     let inFlight = false;
@@ -190,6 +192,8 @@ export default function MessagesPage() {
       try {
         const data = await getMessages({ page: 1, size: 50 });
         if (!active) return;
+        failedRef.current = 0;
+        setLoadError(false);
         // 仅在数据确实变化时更新，避免每轮都触发整页重渲染。
         const signature = JSON.stringify(
           data.map((m) => [
@@ -203,7 +207,12 @@ export default function MessagesPage() {
           setMessages(data);
         }
       } catch {
-        // 轮询失败不影响当前列表，下一轮继续尝试
+        // 接口临时失败时明确提示并重试，避免误显示「还没有留言」
+        failedRef.current += 1;
+        if (active) setLoadError(true);
+        if (active && failedRef.current <= 3) {
+          window.setTimeout(() => { if (active) load(); }, 1000 * failedRef.current);
+        }
       } finally {
         inFlight = false;
         if (active) setLoading(false);
@@ -462,13 +471,21 @@ export default function MessagesPage() {
                 <ImagePlus className="w-4 h-4" />
               </button>
               {avatar && (
-                <button
-                  type="button"
-                  onClick={() => pickAvatar("")}
-                  className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  清除
-                </button>
+                <div className="flex items-center gap-1.5 pl-2 ml-1 border-l border-slate-200/40 dark:border-white/10">
+                  <span className="text-[10px] text-slate-400 shrink-0">当前头像</span>
+                  <img
+                    src={avatarSrc(avatar)}
+                    alt="当前头像预览"
+                    className="w-9 h-9 md:w-10 md:h-10 rounded-full object-cover ring-2 ring-sky-500/70 shrink-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => pickAvatar("")}
+                    className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    清除
+                  </button>
+                </div>
               )}
               <input
                 ref={fileRef}
@@ -511,8 +528,27 @@ export default function MessagesPage() {
         </div>
       </motion.div>
 
+      {/* 加载失败：与真正的空列表区分 */}
+      {!loading && loadError && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="text-center py-12 md:py-20 text-slate-400"
+        >
+          <Newspaper className="w-8 h-8 md:w-12 md:h-12 mx-auto mb-3 md:mb-4 opacity-40" />
+          <p className="text-sm md:text-base mb-3">留言加载失败，请稍后重试</p>
+          <button
+            type="button"
+            onClick={() => { failedRef.current = 0; window.location.reload(); }}
+            className="px-4 py-2 rounded-full bg-sky-500 text-white text-xs hover:bg-sky-600"
+          >
+            重新加载
+          </button>
+        </motion.div>
+      )}
+
       {/* 空状态 */}
-      {!loading && messages.length === 0 && (
+      {!loading && !loadError && messages.length === 0 && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
