@@ -138,7 +138,7 @@ PORT=3002 BASE_PATH=/yxl/wish DATA_DIR=/www/wwwroot/yxl/wish/data \
 2. **小说模块**：`/novel` 依赖独立阅读服务（默认 8085），迁移前即未运行，页面可打开但列表为空。
 3. **图片追加需重建或直供**：Next 构建期会快照 `public/` 目录，构建后新增的图片由 Nginx `location /yxl/images/yxl/` 直接提供；其他目录新增文件仍需重新构建。关于页封面使用精确 `location` 直供，见 7.2。
 4. **构建内存**：1.8 GB 机器必须串行构建，且构建期间页面不可用（约 40 秒）。
-5. **备案**：页脚已写 `黔ICP备2026016307号-2`；公安联网备案号属旧域名，未沿用，避免张冠李戴。
+5. **备案**：全站已展示 `黔ICP备2026016307号-1` 与公安联网备案 `贵公网安备520522022522645号`（详见第八节）。
 6. **实时性范围**：后台发布动态、上传照片、留言后，前台刷新即可见；留言提交后前端立即追加显示。当前没有 WebSocket 或 SSE 推送，不做跨客户端主动推送。
 
 ---
@@ -247,3 +247,34 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 1. 后台初始登录口令、宝塔面板口令与 SSH 口令均为迁移期设置，交付后须由站点维护者立即修改；
 2. 仓库与脚本中不得写入任何口令，`ADMIN_PASS` 等凭据一律通过环境变量注入；
 3. 管理员账号 `admin` 的展示名为「杨小丽」，头像指向 `/yxl/images/avatar-yxl.jpg`。
+
+---
+
+## 八、公安联网备案与工信部备案号更新
+
+依据站点合规截图，工信部备案号由 `-2` 更正为 `-1`，并新增公安联网备案。目标是让备案信息在三处页面均清晰可辨：
+
+| 备案 | 内容 | 官方链接 |
+| --- | --- | --- |
+| 工信部 | `黔ICP备2026016307号-1` | `https://beian.miit.gov.cn/` |
+| 公安联网 | `贵公网安备520522022522645号` | `https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=520522022522645` |
+
+### 8.1 实施范围
+
+1. **主站 `/yxl`**：`siteConfig.ts` 更新 `icpConfig.name` 为 `-1`，`gonganConfig` 填入备案号、链接与图标路径；新建 `components/layout/BeianBar.tsx` 并在 `app/layout.tsx` 挂载，固定在所有页面底部；串行重建前端。脚本 `14-gongan-beian.sh`。
+2. **静态保底页 `/yxl/wish/`**：`public/index.html` 新增 `.beian-bar` 备案卡片，图标以 base64 内嵌，保证双击本地文件也能显示；工信部号改为 `-1`。改后同步到服务器 `wish/public/`。
+3. **管理后台 `/yxl/admin/`**：`index.html` 注入独立备案栏（含警徽图标），登录页与后台首页均可见；脚本 `15-admin-beian.sh`。
+
+### 8.2 图标直供
+
+公安备案警徽 `gongan-beian.png` 需在三处路径可访问。因 Next 构建期快照 `public/`，新增图片不走 Next 静态服务，改由 Nginx 精确 `location` 直供：
+
+- `location = /yxl/gongan-beian.png` → `Kirameku/public/images/gongan-beian.png`
+- `location = /yxl/admin/gongan-beian.png` → `admin/dist/gongan-beian.png`
+- `/yxl/wish/images/gongan-beian.png` 由 wish 服务自身提供
+
+### 8.3 验收
+
+1. 主站、静态页、后台 HTML 均命中两个备案号；警徽图标路径返回 200；
+2. 桌面与移动端截图确认备案栏清晰、无重叠、无错位；
+3. 前端重建后 `/yxl`、`/yxl/music`、`/yxl/messages`、`/yxl/about`、`/yxl/admin/` 均 200。
