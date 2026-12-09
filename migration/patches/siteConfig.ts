@@ -52,14 +52,14 @@ export const siteConfig = {
   ],
   // 备案号
   icpConfig: {
-    name: "黔ICP备2026016307号-2",
+    name: "黔ICP备2026016307号-1",
     link: "https://beian.miit.gov.cn/",
   },
-  // 公安联网备案（本站未单独办理，留空则不展示）
+  // 公安联网备案（贵公网安备 520522022522645号）
   gonganConfig: {
-    name: "",
-    link: "",
-    badgeImage: "",
+    name: "贵公网安备520522022522645号",
+    link: "https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=520522022522645",
+    badgeImage: "/yxl/gongan-beian.png",
   },
   moeIcpConfig: {
     name: "",
