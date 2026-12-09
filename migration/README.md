@@ -323,3 +323,32 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 3. 最后 `pm2 start yxl-wish`，通过 `GET /yxl/wish/api/comments` 确认 `total: 0`。
 
 主站留言存放在 MySQL 表 `message`，不受此限制。
+
+---
+
+## 十、留言发送与实时同步
+
+### 10.1 发送按钮问题
+
+`app/messages/page.tsx` 中发送按钮原为 `disabled={!user || !inputValue.trim() || submitting}`。`user` 来自 GitHub 登录，未登录时为 `null`，按钮因此始终禁用；而 textarea 的 Ctrl+Enter 直接调用 `handleSubmit()`，绕过了按钮的禁用判断，形成「只能按快捷键发送」的现象。
+
+修复：
+
+1. 移除 `!user` 条件，游客填写昵称后即可点击发送；
+2. 移动端按钮增加 `min-h-[44px]` 与更大点击区，提示文案在窄屏显示「输入后点击发送」；
+3. Ctrl+Enter 保留，作为桌面端快捷方式。
+
+### 10.2 实时同步方案
+
+采用 4 秒轮询而非 SSE，原因：站点位于 Nginx 反向代理之后，SSE 需额外设置 `proxy_buffering off`、`X-Accel-Buffering: no` 与超时参数；轮询对当前规模更稳健，且不影响后台登录与 CSP 配置。
+
+实现要点：
+
+1. `getMessages({ page: 1, size: 50 })` 每 4 秒请求一次；
+2. 页面 `visibilityState !== "visible"` 时暂停，回到前台立即同步一次；
+3. 使用 `inFlight` 标志避免请求重叠；
+4. 以「留言 ID + 点赞数 + 回复 ID」生成签名，仅在签名变化时调用 `setMessages`，避免整页重渲染打断用户输入。
+
+实测：两个独立浏览器实例同时打开留言页，其中一个点击发送，另一个在 5 秒内自动显示新留言，无需刷新。
+
+端到端测试脚本：`migration/scripts/20-test-message-realtime.py`。
