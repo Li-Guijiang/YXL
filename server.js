@@ -86,6 +86,7 @@ const SECURITY_HEADERS = {
     "script-src 'self' 'unsafe-inline'",
     "connect-src 'self'",
     "font-src 'self' data:",
+    "form-action 'self'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'self'"
