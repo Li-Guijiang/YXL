@@ -28,6 +28,8 @@ cp "$PATCHES/cnCities.ts"          "$APP_DIR/components/widgets/toolbox/cnCities
 cp "$PATCHES/WeatherApp.tsx"       "$APP_DIR/components/widgets/toolbox/WeatherApp.tsx"
 cp "$PATCHES/SearchApp.tsx"        "$APP_DIR/components/widgets/toolbox/SearchApp.tsx"
 cp "$PATCHES/python-page.tsx"      "$APP_DIR/app/garden/python/page.tsx"
+cp "$PATCHES/MusicProvider.tsx"    "$APP_DIR/components/providers/MusicProvider.tsx"
+cp "$PATCHES/ProfileCard.tsx"      "$APP_DIR/components/home/ProfileCard.tsx"
 
 echo "== 2. 调整 CSP =="
 python3 "$HERE/18-csp-drop-nominatim.py"
