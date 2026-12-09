@@ -30,7 +30,13 @@
 | `/www/wwwroot/yxl/wish` | 静态保底站点（本仓库 `public/`），含彩蛋与留言板 |
 | `/www/backup/yxl-migrate/<时间戳>` | 迁移前备份：数据库 dump、前端源码、后端、Nginx 与 pm2 配置、SHA256 |
 
-PM2 进程：`yxl-frontend`（`next start -p 3001`）、`yxl-backend`（`uvicorn app.main:app --port 8000`）。
+PM2 进程：
+
+| 进程 | 命令 | 端口 |
+| --- | --- | --- |
+| `yxl-frontend` | `next start -p 3001` | 3001（仅本机） |
+| `yxl-backend` | `uvicorn app.main:app --port 8000` | 8000 |
+| `yxl-wish` | `node server.js`（`BASE_PATH=/yxl/wish`） | 3002（仅本机） |
 
 ---
 
@@ -90,6 +96,18 @@ bash migration/scripts/04-cleanup.sh
 ```
 
 脚本内置闸门：先校验 `/yxl` 全路由为 200 且品牌无残留，任一失败即中止。通过后依次删除旧前端进程、移出旧 vhost、重载 Nginx、删除 `/www/wwwroot/dream`、`pm2 save`，并输出释放的空间。
+
+### 8. 静态保底页独立服务
+
+`/yxl/wish/` 使用本仓库的零依赖 Node 服务，目录结构为 `wish/{server.js,package.json,public/,data/}`：
+
+```bash
+cd /www/wwwroot/yxl/wish
+PORT=3002 BASE_PATH=/yxl/wish DATA_DIR=/www/wwwroot/yxl/wish/data \
+  pm2 start server.js --name yxl-wish --cwd /www/wwwroot/yxl/wish
+```
+
+它的留言独立存放于 `wish/data/comments.json`，与主站 MySQL 互不影响；Nginx 中该路径为反向代理而非 `alias`。注意 `--interpreter none` 只适用于带 shebang 的脚本，Node 脚本必须使用默认解释器。
 
 ---
 
