@@ -6,7 +6,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "check": "node --check server.js",
+    "health": "node -e \"require('http').get('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health',r=>{console.log('status',r.statusCode);process.exit(r.statusCode===200?0:1)}).on('error',e=>{console.error(e.message);process.exit(1)})\""
   },
   "engines": {
     "node": ">=18"
