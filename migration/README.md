@@ -134,8 +134,116 @@ PORT=3002 BASE_PATH=/yxl/wish DATA_DIR=/www/wwwroot/yxl/wish/data \
 
 ## 六、已知限制
 
-1. **管理后台不可用**：`/yxl/admin` 由 FastAPI 挂载 `Kirameku-backend/admin/dist`，仓库仅有 Vue 源码，未构建产物。需要后台时执行 `cd admin && pnpm install && pnpm build` 后重启后端；当前内容通过 API/数据库维护。
+1. **管理后台可用，但构建产物不在本仓库**：`/yxl/admin/` 由 FastAPI 挂载 `Kirameku-backend/admin/dist`，该产物以本地 Node 22 构建后上传。重建后台后必须重新执行第七节的 08、11、12 号脚本，否则接口前缀、默认发布状态与 CSP 会回退。
 2. **小说模块**：`/novel` 依赖独立阅读服务（默认 8085），迁移前即未运行，页面可打开但列表为空。
-3. **图片追加需重建或直供**：Next 构建期会快照 `public/` 目录，构建后新增的图片由 Nginx `location /yxl/images/yxl/` 直接提供；其他目录新增文件仍需重新构建。
+3. **图片追加需重建或直供**：Next 构建期会快照 `public/` 目录，构建后新增的图片由 Nginx `location /yxl/images/yxl/` 直接提供；其他目录新增文件仍需重新构建。关于页封面使用精确 `location` 直供，见 7.2。
 4. **构建内存**：1.8 GB 机器必须串行构建，且构建期间页面不可用（约 40 秒）。
 5. **备案**：页脚已写 `黔ICP备2026016307号-2`；公安联网备案号属旧域名，未沿用，避免张冠李戴。
+6. **实时性范围**：后台发布动态、上传照片、留言后，前台刷新即可见；留言提交后前端立即追加显示。当前没有 WebSocket 或 SSE 推送，不做跨客户端主动推送。
+
+---
+
+## 七、收尾修复（第二轮：功能可用性）
+
+第二轮逐项修复音乐、封面、管理后台、上传与发布链路。脚本位于 `migration/scripts/06-13-*.sh`，按编号顺序执行；涉及登录的脚本须先设置 `ADMIN_PASS` 环境变量，脚本内不含任何凭据。所有脚本执行前均自动备份被修改的配置文件或构建产物。
+
+### 7.1 音乐接口 404
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `/yxl/music` 显示「暂无音乐，请在 siteConfig 中配置 cloudMusicIds」 |
+| 原因 | `app/api/music/route.ts`、`app/api/music/stream/route.ts`、`app/api/uapis/route.ts` 属 Next App Router 自有路由；通用 `location /yxl/api/` 剥离前缀后转发到 FastAPI 8000，后端无此路由 |
+| 定位 | `curl http://127.0.0.1:3001/yxl/api/music?id=17943739323` 返回 200、5197 字节真实歌单，证明 Next 侧正常 |
+| 修复 | `06-fix-music-routes.sh`：在通用 `/yxl/api/` 之前插入 `location /yxl/api/music` 与 `location /yxl/api/uapis`，`proxy_pass http://127.0.0.1:3001` 不带 URI 以保留 `/yxl` 前缀 |
+| 结果 | 对外 `/yxl/api/music` 返回 200；音乐页显示「如果呢 / 郑润泽」及播放列表 |
+
+Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/`，因此优先命中；`/yxl/api/music/stream` 亦被同一前缀覆盖。
+
+### 7.2 关于页封面
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 顶部横幅为旧班级多人合照 |
+| 原因 | `app/about/page.tsx` 硬编码 `/yxl/images/9c33b42c990125ea5e9fd540845b1755.png`，`about.md` 无 frontmatter 覆盖 |
+| 约束 | 不重建前端（1.8 GB 机器串行构建会中断线上约 40 秒） |
+| 修复 | `07-fix-about-cover.sh` 生成真实 PNG 覆盖原文件，并用 `location = /yxl/images/9c33...png` 精确直供，绕开 Next 的 `public/` 构建期快照 |
+| 精修 | 首版窄带裁切被页面 `object-cover` 二次裁切，只剩额头与眼睛；`13-refine-about-cover.sh` 改为「中央清晰头肩特写 + 两侧柔化背景」的 1400×400 构图，脸部恒定居中 |
+| 结果 | `HTTP 200`、`image/png`、1400×400；桌面与移动端均显示完整面部 |
+
+### 7.3 管理后台接口前缀
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 后台页面 200，但登录与所有操作请求发往 `/api/...`，落到主站 8010 并返回 404 |
+| 原因 | 本地构建的 Vue SPA 把接口硬编码为 `/api/xxx`；其 axios 封装未设置 `baseURL`，因此无法用配置覆盖 |
+| 修复 | `08-fix-admin-api-prefix.sh`：遍历 `dist/static/js/*.js`，把 `` `/api/ `` 与 `"/api/` 替换为 `` `/yxl/api/ `` 与 `"/yxl/api/` |
+| 结果 | 14 个文件共 72 处替换，残留清零；后台登录接口返回 `code:0` 与 JWT |
+
+### 7.4 上传图片 URL
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `POST /yxl/api/upload/image` 返回 `/uploads/<file>`，前台 `<img>` 落到主站路径 |
+| 修复 | `10-fix-upload-and-chatters.sh`：`app/api/upload.py` 本地分支改为 `/yxl/uploads/<file>`（OSS 分支不变）；Nginx 增加根 `location /uploads/` 兜底，兼容历史相对地址 |
+| 结果 | 上传返回 `/yxl/uploads/...`；`/yxl/uploads/` 与 `/uploads/` 两条路径均返回 200 |
+
+### 7.5 后台默认发布状态
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | 后台「新增说说」默认 `status=draft`，而前台 `/yxl/moments` 只拉取 `published`，发布后前台看不到 |
+| 修复 | `11-fix-chatter-default-status.sh`：把构建产物中表单默认值 `status:`draft`` 改为 `status:`published``（3 处，筛选下拉的 draft 选项保持不变） |
+| 结果 | 以 `published` 发布后立即出现在前台 `GET /yxl/api/chatters` 结果中 |
+
+### 7.6 后台 CSP 与品牌
+
+| 项 | 内容 |
+| --- | --- |
+| 现象 | `/yxl/admin/` 未定义自己的 `add_header`，继承 server 级严格 CSP，Element Plus 内联样式、blob worker 与图标请求被拦截；后台标题仍为 Kirameku |
+| 修复 | `12-fix-admin-csp-brand.sh`：为该 location 定义完整安全头（含 `style-src 'unsafe-inline'`、`worker-src blob:`、`connect-src https:`）；`platform-config.json` 的 `Title` 改为 `YXL 站点管理` |
+| 结果 | 浏览器控制台异常清零；标题为「登录 \| YXL 站点管理」，页脚版权同步 |
+
+注意：Nginx 中子级一旦定义 `add_header` 便不再继承父级，因此该 location 必须列全 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`Strict-Transport-Security`。
+
+### 7.7 端到端验收
+
+`09-e2e-api-verify.sh` 与 `10-fix-upload-and-chatters.sh` 覆盖以下链路，测试数据在脚本末尾统一清理：
+
+1. 管理员登录：`POST /yxl/api/auth/login` 返回 `code:0`、JWT、`avatar=/yxl/images/avatar-yxl.jpg`；
+2. 后台读取：`auth/me`、`dashboard/stats`、`chatters`、`messages`、`albums`、`posts`、`site-config`、`routes` 共 8 个接口全部 200；
+3. 游客留言：无 token 的 `POST /yxl/api/messages` 成功，`GET` 立即可见，`status=approved`；
+4. 发布动态：`POST /yxl/api/chatters` 成功，`DELETE /yxl/api/chatters/{id}` 清理；
+5. 上传照片：`POST /yxl/api/upload/image` 返回带 `/yxl` 前缀的地址，两条路径均可访问；
+6. 最终数据：留言 0 条、动态 6 条、照片 9 张，与内容 SQL 一致。
+
+后端 OpenAPI 共 72 条路由，覆盖文章、说说、相册、留言、评论、站点配置、上传与访客统计。
+
+### 7.8 全路由网络扫描
+
+以无头浏览器逐页监听网络响应，14 个路由合计 908 个请求：
+
+| 结果 | 数量 |
+| --- | --- |
+| 全部正常的路由 | 13 个 |
+| 仅 `ERR_ABORTED` 的路由 | 1 个（`/yxl/moments`，6 次） |
+| HTTP 4xx / 5xx | 0 个 |
+
+`/yxl/moments` 的 `ERR_ABORTED` 为懒加载请求在页面滚动与跳转时被浏览器主动取消，不是 404，也不影响资源呈现。
+
+### 7.9 浏览器验收工具
+
+| 脚本 | 用途 |
+| --- | --- |
+| `migration/scripts/shot.py` | 最小 DevTools Protocol 客户端，另两个脚本依赖其中的 `WS` 类 |
+| `migration/scripts/admin_diag.py` | 捕获控制台异常、日志与网络失败，输出最终 DOM 状态 |
+| `migration/scripts/admin_login.py` | 无头浏览器填表登录后台，输出实际发出的接口地址并截图；需 `ADMIN_PASS` |
+
+三个脚本须放在同一目录执行，依赖 Python 标准库与本机的 Chrome 或 Edge。
+
+登录页含图形验证码，属正常登录流程；自动化脚本无法识别验证码，因此登录接口、后台页面渲染与 CSP 采用分别验证的方式确认。
+
+### 7.10 安全事项
+
+1. 后台初始登录口令、宝塔面板口令与 SSH 口令均为迁移期设置，交付后须由站点维护者立即修改；
+2. 仓库与脚本中不得写入任何口令，`ADMIN_PASS` 等凭据一律通过环境变量注入；
+3. 管理员账号 `admin` 的展示名为「杨小丽」，头像指向 `/yxl/images/avatar-yxl.jpg`。
