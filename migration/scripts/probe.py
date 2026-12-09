@@ -80,6 +80,15 @@ def main():
 
         bad = []
         n = 0
+        # requestId -> url，用于把被取消/失败的请求还原成可读地址
+        req_urls = {}
+        for ev in pending:
+            m = ev.get("method")
+            p = ev.get("params", {})
+            if m == "Network.requestWillBeSent":
+                rid = p.get("requestId")
+                if rid:
+                    req_urls[rid] = p.get("request", {}).get("url", "")
         for ev in pending:
             m = ev.get("method")
             p = ev.get("params", {})
@@ -89,7 +98,11 @@ def main():
                 if resp.get("status", 0) >= 400:
                     bad.append((resp.get("status"), resp.get("url", "")[:110]))
             elif m == "Network.loadingFailed":
-                bad.append(("FAILED", p.get("errorText", "")))
+                url = req_urls.get(p.get("requestId", ""), "")
+                err = p.get("errorText", "")
+                # ERR_ABORTED 多为懒加载或导航取消，单独标注以便区分
+                tag = "ABORTED" if err == "net::ERR_ABORTED" else "FAILED"
+                bad.append((tag, (url or err)[:110]))
         total_req += n
         if bad:
             all_bad[route] = bad
