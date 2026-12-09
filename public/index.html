@@ -1013,15 +1013,23 @@ html.js .reveal.in{ opacity:1; transform:none; }
     var box = $('#lightbox'), img = $('#lightboxImg'), gallery = $('#gallery');
     if (!box || !gallery) return;
 
+    var lastFocus = null;
     function open(src, alt) {
+      lastFocus = document.activeElement;
       img.src = src; img.alt = alt || '';
       box.classList.add('open');
       document.body.style.overflow = 'hidden';
+      /* 键盘用户：打开后把焦点移入对话框，便于直接按 Esc 关闭 */
+      box.setAttribute('tabindex', '-1');
+      box.focus();
     }
     function close() {
       box.classList.remove('open');
       document.body.style.overflow = '';
       img.src = '';
+      /* 关闭后归还焦点，避免键盘用户丢失当前位置 */
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+      lastFocus = null;
     }
 
     gallery.addEventListener('click', function (e) {
