@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ChangeEvent } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Newspaper,
@@ -13,6 +12,8 @@ import {
   Reply,
   ChevronDown,
   ChevronUp,
+  Trash2,
+  ImagePlus,
 } from "lucide-react";
 
 function GithubIcon({ className }: { className?: string }) {
@@ -30,6 +31,8 @@ import {
   getMessages,
   createMessage,
   likeMessage,
+  deleteMessage,
+  uploadAvatar,
   getGithubUser,
   type MessageItem,
 } from "@/app/api/messages";
@@ -70,6 +73,44 @@ function relativeTime(dateStr: string): string {
   return `${days}天前`;
 }
 
+/** 完整发布时间，避免只显示「刚刚」而无法追溯 */
+function fullTime(dateStr: string): string {
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 本地生成的预设头像，不依赖任何外部服务 */
+const AVATAR_PRESETS: string[] = (() => {
+  const palette = [
+    ["#7dd3fc", "#4f46e5"], ["#fca5a5", "#db2777"], ["#86efac", "#059669"],
+    ["#fde68a", "#ea580c"], ["#c4b5fd", "#7c3aed"], ["#67e8f9", "#0369a1"],
+    ["#f9a8d4", "#be185d"], ["#a7f3d0", "#047857"], ["#fdba74", "#c2410c"],
+    ["#93c5fd", "#1d4ed8"], ["#d9f99d", "#4d7c0f"], ["#f0abfc", "#a21caf"],
+  ];
+  return palette.map(([a, b], i) => {
+    const deco = i % 3 === 0
+      ? '<circle cx="48" cy="34" r="13" fill="rgba(255,255,255,.9)"/><path d="M20 82c2-17 13-26 28-26s26 9 28 26" fill="rgba(255,255,255,.9)"/>'
+      : i % 3 === 1
+        ? '<circle cx="34" cy="40" r="16" fill="rgba(255,255,255,.45)"/><circle cx="60" cy="40" r="16" fill="rgba(255,255,255,.9)"/><path d="M18 84h60" stroke="rgba(255,255,255,.9)" stroke-width="7" stroke-linecap="round"/>'
+        : '<rect x="26" y="26" width="44" height="44" rx="14" fill="rgba(255,255,255,.85)"/><circle cx="48" cy="48" r="9" fill="' + b + '"/>';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="96" height="96" rx="48" fill="url(#g)"/>${deco}</svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+})();
+
+/** 数据库只存短标识 preset:N，渲染时再映射为内联 SVG，避免长 data URI 被字段长度截断 */
+function avatarSrc(value?: string): string {
+  if (!value) return "/yxl/images/avatar-yxl.jpg";
+  const match = /^preset:(\d+)$/.exec(value);
+  if (match) {
+    const idx = Number(match[1]);
+    if (idx >= 0 && idx < AVATAR_PRESETS.length) return AVATAR_PRESETS[idx];
+  }
+  return value;
+}
+
 export default function MessagesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -90,6 +131,12 @@ export default function MessagesPage() {
   });
   const [inputValue, setInputValue] = useState("");
   const [nickname, setNickname] = useState("");
+  const [avatar, setAvatar] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("yxl_avatar") || "";
+  });
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [replyTo, setReplyTo] = useState<MessageItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [likedIds, setLikedIds] = useState<Set<number>>(() => {
@@ -191,11 +238,15 @@ export default function MessagesPage() {
     if (!inputValue.trim() || submitting) return;
     setSubmitting(true);
     try {
-      const newMsg = await createMessage({
+      const created = await createMessage({
         content: inputValue.trim(),
         parent_id: replyTo?.id,
         nickname: nickname.trim() || undefined,
+        avatar: avatar || undefined,
       });
+      // 创建接口不回传归属标记，本地提交成功后立即标记为本人所有，
+      // 避免删除按钮等到下一轮轮询才出现。
+      const newMsg = { ...created, is_owner: true };
       if (replyTo) {
         // 回复：找到顶层父留言，添加到其 replies
         // 递归查找包含 targetId 的顶层留言
@@ -232,6 +283,37 @@ export default function MessagesPage() {
       alert(msg);
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  function pickAvatar(url: string) {
+    setAvatar(url);
+    localStorage.setItem("yxl_avatar", url);
+  }
+
+  async function handleAvatarFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingAvatar(true);
+    try {
+      const url = await uploadAvatar(file);
+      pickAvatar(url);
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "头像上传失败");
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleDelete(msgId: number) {
+    if (!window.confirm("确定删除这条留言吗？删除后不可恢复。")) return;
+    try {
+      await deleteMessage(msgId);
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      lastSignatureRef.current = "";
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "删除失败，只能删除本设备发布的留言");
     }
   }
 
@@ -352,6 +434,50 @@ export default function MessagesPage() {
                 className="w-full mb-2 pb-2 bg-transparent border-b border-slate-200/60 dark:border-white/10 text-xs md:text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none"
               />
             )}
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <span className="text-[10px] md:text-xs text-slate-400 shrink-0">头像</span>
+              {AVATAR_PRESETS.map((url, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`选择头像 ${i + 1}`}
+                  onClick={() => pickAvatar(`preset:${i}`)}
+                  className={`w-8 h-8 md:w-9 md:h-9 rounded-full overflow-hidden transition-all ${
+                    avatar === `preset:${i}`
+                      ? "ring-2 ring-sky-500 scale-110"
+                      : "ring-1 ring-white/20 hover:ring-sky-400/60"
+                  }`}
+                >
+                  <img src={url} alt="" className="w-full h-full object-cover" />
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-label="上传自定义头像"
+                onClick={() => fileRef.current?.click()}
+                disabled={uploadingAvatar}
+                className="w-8 h-8 md:w-9 md:h-9 rounded-full border border-dashed border-slate-400 dark:border-slate-500 flex items-center justify-center text-slate-400 hover:text-sky-500 hover:border-sky-500 disabled:opacity-50 transition-colors"
+                title="上传自定义头像"
+              >
+                <ImagePlus className="w-4 h-4" />
+              </button>
+              {avatar && (
+                <button
+                  type="button"
+                  onClick={() => pickAvatar("")}
+                  className="text-[10px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  清除
+                </button>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleAvatarFile}
+              />
+            </div>
             <textarea
               ref={inputRef}
               value={inputValue}
@@ -413,6 +539,7 @@ export default function MessagesPage() {
               onLike={handleLike}
               onReply={startReply}
               onToggleReplies={toggleReplies}
+              onDelete={handleDelete}
             />
           </motion.div>
         ))}
@@ -428,6 +555,7 @@ function MessageCard({
   onLike,
   onReply,
   onToggleReplies,
+  onDelete,
 }: {
   msg: MessageItem;
   likedIds: Set<number>;
@@ -435,6 +563,7 @@ function MessageCard({
   onLike: (id: number) => void;
   onReply: (msg: MessageItem) => void;
   onToggleReplies: (id: number) => void;
+  onDelete: (id: number) => void;
 }) {
   const isExpanded = expandedReplies.has(msg.id);
   const flatReplies = flattenReplies(msg.replies ?? []);
@@ -445,19 +574,11 @@ function MessageCard({
       <div className="p-3 md:p-5">
         {/* 用户信息 */}
         <div className="flex items-center gap-2 md:gap-3 mb-2 md:mb-3">
-          {msg.github_user ? (
-            <Image
-              src={msg.avatar || msg.github_user?.avatar || "/yxl/images/avatar-yxl.jpg"}
-              alt={msg.nickname || msg.github_user?.login || "访客"}
-              width={32}
-              height={32}
-              className="rounded-full md:w-9 md:h-9"
-            />
-          ) : (
-            <div className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-gradient-to-br from-slate-300 to-slate-400 dark:from-slate-600 dark:to-slate-700 flex items-center justify-center text-white text-xs md:text-sm font-bold">
-              ?
-            </div>
-          )}
+          <img
+            src={avatarSrc(msg.avatar || msg.github_user?.avatar)}
+            alt={msg.nickname || msg.github_user?.login || "访客"}
+            className="w-8 h-8 md:w-9 md:h-9 rounded-full object-cover shrink-0"
+          />
           <div className="flex-1 min-w-0">
             <span className="text-xs md:text-sm font-semibold text-slate-800 dark:text-slate-200">
               {msg.nickname || msg.github_user?.login || "访客"}
@@ -468,8 +589,11 @@ function MessageCard({
               </p>
             )}
           </div>
-          <span className="text-[10px] md:text-xs text-slate-400 dark:text-slate-500 shrink-0">
+          <span className="text-[10px] md:text-xs text-slate-400 dark:text-slate-500 shrink-0 text-right">
             {relativeTime(msg.created_at)}
+            <span className="block text-[9px] opacity-70 tabular-nums">
+              {fullTime(msg.created_at)}
+            </span>
           </span>
         </div>
 
@@ -522,6 +646,18 @@ function MessageCard({
               </span>
             </button>
           )}
+
+          {msg.is_owner && (
+            <button
+              type="button"
+              onClick={() => onDelete(msg.id)}
+              className="flex items-center gap-1 md:gap-1.5 text-[10px] md:text-xs text-slate-400 hover:text-red-500 transition-colors ml-auto"
+              title="仅可删除本设备发布的留言"
+            >
+              <Trash2 className="w-3.5 h-3.5 md:w-4 md:h-4" />
+              <span>删除</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -567,26 +703,18 @@ function ReplyCard({
   return (
     <div className="px-3 py-2 md:px-5 md:py-3 border-b border-slate-200/30 dark:border-white/5 last:border-0">
       <div className="flex items-start gap-2 md:gap-3">
-        {reply.github_user ? (
-          <Image
-            src={reply.avatar || reply.github_user?.avatar || "/yxl/images/avatar-yxl.jpg"}
-            alt={reply.nickname || reply.github_user?.login || "访客"}
-            width={24}
-            height={24}
-            className="rounded-full mt-0.5 md:w-7 md:h-7"
-          />
-        ) : (
-          <div className="w-6 h-6 md:w-7 md:h-7 rounded-full bg-gradient-to-br from-slate-300 to-slate-400 dark:from-slate-600 dark:to-slate-700 flex items-center justify-center text-white text-[10px] md:text-xs font-bold mt-0.5">
-            ?
-          </div>
-        )}
+        <img
+          src={avatarSrc(reply.avatar || reply.github_user?.avatar)}
+          alt={reply.nickname || reply.github_user?.login || "访客"}
+          className="w-6 h-6 md:w-7 md:h-7 rounded-full object-cover shrink-0 mt-0.5"
+        />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 md:gap-2 mb-0.5 md:mb-1">
             <span className="text-[10px] md:text-xs font-semibold text-slate-700 dark:text-slate-300">
               {reply.nickname || reply.github_user?.login || "访客"}
             </span>
-            <span className="text-[10px] md:text-xs text-slate-400">
-              {relativeTime(reply.created_at)}
+            <span className="text-[10px] md:text-xs text-slate-400" title={fullTime(reply.created_at)}>
+              {relativeTime(reply.created_at)} · {fullTime(reply.created_at)}
             </span>
           </div>
           <p className="text-xs md:text-sm text-slate-600 dark:text-slate-400 leading-relaxed whitespace-pre-wrap">
