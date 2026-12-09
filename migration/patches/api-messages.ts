@@ -17,7 +17,8 @@ export interface MessageItem {
 }
 
 export function getMessages(params?: { page?: number; size?: number }) {
-  return request<MessageItem[]>(`/api/messages${qs(params)}`, {
+  // _t 避免浏览器或中间代理复用旧的空列表响应
+  return request<MessageItem[]>(`/api/messages${qs({ ...params, _t: Date.now() })}`, {
     headers: { "X-Device-Token": getDeviceToken() },
   });
 }
