@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: 校验 server.js 语法
+        run: npm run check
+
+      - name: 校验 Shell 脚本语法
+        run: |
+          count=0
+          while IFS= read -r f; do
+            bash -n "$f" || exit 1
+            count=$((count + 1))
+          done < <(find migration deploy -type f -name '*.sh' -print)
+          echo "已校验 $count 个 Shell 脚本"
+
+      - name: 校验 Python 脚本语法
+        run: |
+          count=0
+          while IFS= read -r f; do
+            python -m py_compile "$f" || exit 1
+            count=$((count + 1))
+          done < <(find migration -type f -name '*.py' -print)
+          echo "已校验 $count 个 Python 脚本"
+
+      - name: 校验 JSON 文件
+        run: |
+          count=0
+          while IFS= read -r f; do
+            python -c 'import json,sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$f" || exit 1
+            count=$((count + 1))
+          done < <(find . -type f -name '*.json' -not -path './.git/*' -print)
+          echo "已校验 $count 个 JSON 文件"
