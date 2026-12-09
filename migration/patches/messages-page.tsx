@@ -100,6 +100,45 @@ const AVATAR_PRESETS: string[] = (() => {
   });
 })();
 
+/** 本设备发布的留言留一份本地副本，接口短暂异常时也不会显示成空列表 */
+const MY_MESSAGES_KEY = "yxl_my_messages";
+
+function readMyMessages(): MessageItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(MY_MESSAGES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMyMessages(list: MessageItem[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(MY_MESSAGES_KEY, JSON.stringify(list.slice(-50)));
+  } catch {
+    // 存储配额不足时忽略，不影响主流程
+  }
+}
+
+function mergeMyMessages(server: MessageItem[]): MessageItem[] {
+  const mine = readMyMessages();
+  const ids = new Set<number>();
+  const collect = (list: MessageItem[]) => {
+    for (const m of list) {
+      ids.add(m.id);
+      if (m.replies?.length) collect(m.replies);
+    }
+  };
+  collect(server);
+  const missing = mine.filter((m) => !ids.has(m.id));
+  return [...server, ...missing].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+}
+
 /** 数据库只存短标识 preset:N，渲染时再映射为内联 SVG，避免长 data URI 被字段长度截断 */
 function avatarSrc(value?: string): string {
   if (!value) return "/yxl/images/avatar-yxl.jpg";
@@ -190,8 +229,9 @@ export default function MessagesPage() {
       if (inFlight) return;
       inFlight = true;
       try {
-        const data = await getMessages({ page: 1, size: 50 });
+        const fresh = await getMessages({ page: 1, size: 50 });
         if (!active) return;
+        const data = mergeMyMessages(fresh);
         failedRef.current = 0;
         setLoadError(false);
         // 仅在数据确实变化时更新，避免每轮都触发整页重渲染。
@@ -209,7 +249,11 @@ export default function MessagesPage() {
       } catch {
         // 接口临时失败时明确提示并重试，避免误显示「还没有留言」
         failedRef.current += 1;
-        if (active) setLoadError(true);
+        if (active) {
+          setLoadError(true);
+          // 接口不可用时至少显示本设备已发布的留言，不呈现空白
+          setMessages(mergeMyMessages([]));
+        }
         if (active && failedRef.current <= 3) {
           window.setTimeout(() => { if (active) load(); }, 1000 * failedRef.current);
         }
@@ -285,6 +329,7 @@ export default function MessagesPage() {
         // 新留言：添加到顶部
         setMessages((prev) => [newMsg, ...prev]);
       }
+      saveMyMessages([...readMyMessages(), newMsg]);
       setInputValue("");
       setReplyTo(null);
     } catch (e: unknown) {
@@ -319,6 +364,7 @@ export default function MessagesPage() {
     if (!window.confirm("确定删除这条留言吗？删除后不可恢复。")) return;
     try {
       await deleteMessage(msgId);
+      saveMyMessages(readMyMessages().filter((m) => m.id !== msgId));
       setMessages((prev) => prev.filter((m) => m.id !== msgId));
       lastSignatureRef.current = "";
     } catch (err: unknown) {
@@ -388,9 +434,21 @@ export default function MessagesPage() {
             留言
           </h1>
         </div>
-        <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 ml-7 md:ml-10">
-          写下你的一句话，留在这里
-        </p>
+        <div className="flex items-center justify-between gap-3 ml-7 md:ml-10 mt-1">
+          <p className="text-sm md:text-base text-slate-600 dark:text-slate-300">
+            写下你的一句话，留在这里
+            <span className="ml-2 text-xs text-slate-400 tabular-nums">
+              共 {messages.length} 条留言
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => { lastSignatureRef.current = ""; failedRef.current = 0; window.location.reload(); }}
+            className="text-xs text-sky-500 hover:text-sky-600 shrink-0"
+          >
+            刷新留言
+          </button>
+        </div>
       </motion.div>
 
       {/* 输入框 */}
