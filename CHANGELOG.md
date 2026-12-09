@@ -18,6 +18,8 @@
 
 - Nginx CSP 移除 `nominatim.openstreetmap.org`，放行 `registry.npmmirror.com`，白名单与代码实际依赖保持一致。
 - 天气组件定位超时由 8 秒收紧至 6 秒，并关闭高精度定位以降低移动端耗电。
+- 音乐卡片旁短句改由本地文案池提供。原 `uapis.cn/api/v1/saying` 为随机内容，出现过「绝望是虚假的，但希望亦是如此」等消极句子，与站点定位不符；同时减少一处外部依赖。
+- 首页头像补充 `fetchPriority="high"` 与 `decoding="async"`，改善首屏最大内容绘制。
 
 ## [1.2.0] - 2026-12-09
 
