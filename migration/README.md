@@ -352,3 +352,29 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 实测：两个独立浏览器实例同时打开留言页，其中一个点击发送，另一个在 5 秒内自动显示新留言，无需刷新。
 
 端到端测试脚本：`migration/scripts/20-test-message-realtime.py`。
+
+---
+
+## 十一、留言头像与设备级删除权限
+
+### 11.1 数据表变更
+
+`message` 表新增 `owner_token VARCHAR(64) NOT NULL DEFAULT ''` 及索引 `ix_message_owner_token`。MySQL 5.7 不支持 `ADD COLUMN IF NOT EXISTS`，部署时需先查 `information_schema.COLUMNS` 再执行 `ALTER TABLE`。
+
+### 11.2 设备归属
+
+1. 前端在浏览器 `localStorage.yxl_device_token` 中保存 UUID，留言创建时随 `owner_token` 提交。
+2. 列表接口读取请求头 `X-Device-Token`，服务层为每条留言计算 `is_owner`；该标识不对外暴露他人的值。
+3. 删除接口要求 `X-Device-Token` 与管理员 Bearer Token 至少其一。无管理员身份时，服务端比对 `msg.owner_token`，不匹配返回 403。
+4. 前端仅在 `is_owner === true` 时渲染删除按钮，且删除前二次确认。
+
+### 11.3 头像
+
+1. 12 款预设头像由前端生成内联 SVG，不依赖外部服务，也不产生静态文件。
+2. 自定义头像走公开接口 `POST /api/upload/avatar`，服务端校验类型与 2 MB 上限，居中裁剪至 256×256 后保存为 WEBP，返回 `/yxl/uploads/avatar_<hex>.webp`。
+3. 选择的头像同时写入 `localStorage.yxl_avatar`，下次留言自动沿用。
+4. 留言列表的头像渲染改用原生 `img`，以支持 data URI 与任意上传路径。
+
+### 11.4 持久化
+
+留言始终写入 MySQL `message` 表，`status` 默认 `approved`，无过期清理逻辑。前端轮询只读取，不会删除服务端数据；任何访客后续访问都能看到历史留言。
