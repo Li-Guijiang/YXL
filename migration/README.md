@@ -278,3 +278,38 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 1. 主站、静态页、后台 HTML 均命中两个备案号；警徽图标路径返回 200；
 2. 桌面与移动端截图确认备案栏清晰、无重叠、无错位；
 3. 前端重建后 `/yxl`、`/yxl/music`、`/yxl/messages`、`/yxl/about`、`/yxl/admin/` 均 200。
+
+---
+
+## 九、外部依赖可达性治理
+
+### 9.1 背景
+
+站点部分组件依赖境外服务。经国内网络实测，以下三项不可达，直接导致功能异常：
+
+| 依赖 | 用途 | 实测结果 | 影响 |
+| --- | --- | --- | --- |
+| `nominatim.openstreetmap.org` | 天气组件反向地理编码 | 连接超时（本地与服务器均为 `000`） | 首次进入天气组件等待数十秒，最终仍退回 IP 定位 |
+| `www.google.com/s2/favicons` | 搜索组件站点图标 | 连接失败 | 图标被 `onError` 全部隐藏 |
+| `cdn.jsdelivr.net` | Pyodide 运行时 | 连接失败 | Python 演练场不可用 |
+
+同时确认以下依赖可正常访问，保持原样：`v1.hitokoto.cn`、`v2.xxapi.cn`、`uapis.cn`、`api.qrserver.com`、`api.injahow.cn`、`unpkg.com`、`registry.npmmirror.com`。
+
+### 9.2 处置
+
+1. **反向地理编码本地化**：新增 `components/widgets/toolbox/cnCities.ts`，内置 98 个主要城市坐标，`resolveCity()` 采用 Haversine 最近邻匹配。最近城市超过 150 公里或坐标落在境外时返回 `null`，调用方不传 `city` 参数，由天气接口按 IP 兜底，避免显示错误城市。
+2. **站点图标**：改用 `favicon.im`，实测返回 `image/svg+xml`。
+3. **Python 运行时**：改用 `registry.npmmirror.com/pyodide/0.27.0/files/`，含 `pyodide.js`、`pyodide.asm.wasm`、`pyodide-lock.json` 全部资源。
+4. **CSP 同步**：移除 `nominatim.openstreetmap.org`，`connect-src` 与 `script-src` 放行 `registry.npmmirror.com`，避免白名单与实际依赖脱节。
+
+脚本：`migration/scripts/18-fix-cdn-deps.sh`、`migration/scripts/18-csp-drop-nominatim.py`。
+
+### 9.3 构建注意事项
+
+服务器内存 1870 MB，`next build` 在 `Collecting page data` 阶段易被 OOM 终止（退出码 137）。可行做法：
+
+1. 依次停止 `yxl-frontend`、`yxl-backend`、`yxl-wish` 与 MySQL，释放约 600 MB；
+2. 构建前 `sync; echo 3 > /proc/sys/vm/drop_caches`；
+3. `NODE_OPTIONS=--max-old-space-size=1150`，堆上限高于物理余量会触发 OOM Killer；
+4. 构建前 `cp -a .next .next.bak-<时分秒>`，构建失败时 `rm -rf .next && cp -a 备份 .next` 即可恢复服务；
+5. 构建需数分钟，SSH 长连接可能被中断，建议 `setsid nohup ... > /tmp/build.log` 后台执行后轮询日志。
