@@ -8,7 +8,7 @@
 #   3. cdn.jsdelivr.net/pyodide      —— Python 演练场的运行时，脚本加载失败。
 #
 # 方案：
-#   * 反向地理编码改为本地最近城市查表（新增 cnCities.ts，覆盖 98 个主要城市，
+#   * 反向地理编码改为本地最近城市查表（新增 cnCities.ts，覆盖 104 个主要城市，
 #     最近城市超过 150 公里则放弃判定，退回接口按 IP 定位）。
 #   * 站点图标改用 favicon.im。
 #   * Pyodide 改用 registry.npmmirror.com 镜像。
