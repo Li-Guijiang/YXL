@@ -75,7 +75,8 @@ CODE_JS = r"""
 
 def main():
     pwd = os.environ.get("ADMIN_PASS", "")
-    if not pwd:/n        print("请先设置 ADMIN_PASS 环境变量")
+    if not pwd:
+        print("请先设置 ADMIN_PASS 环境变量")
         return 1
     out = sys.argv[1] if len(sys.argv) > 1 else "tools/v3_admin_logged.png"
     port = 9365
