@@ -2,6 +2,23 @@
 
 本文件记录 YXL 专属站点的迭代过程。版本号按 `主.次.修订` 递增，日期为北京时间。
 
+## [1.2.1] - 2026-12-09
+
+### 修复
+
+- 天气组件移除 `nominatim.openstreetmap.org` 反向地理编码。该域名在国内网络连接超时，首次进入组件需等待数十秒且最终仍退回 IP 定位。改为本地城市坐标表最近邻匹配，定位耗时从数十秒降至毫秒级。
+- 搜索组件站点图标由 `google.com/s2/favicons` 改用 `favicon.im`，此前图标因域名不可达全部加载失败。
+- Python 演练场运行时由 `cdn.jsdelivr.net` 切换至 `registry.npmmirror.com`，此前脚本加载失败导致页面不可用。
+
+### 新增
+
+- `components/widgets/toolbox/cnCities.ts`：内置 104 个主要城市坐标，提供 Haversine 最近邻解析，最近城市超过 150 公里时放弃判定。
+
+### 变更
+
+- Nginx CSP 移除 `nominatim.openstreetmap.org`，放行 `registry.npmmirror.com`，白名单与代码实际依赖保持一致。
+- 天气组件定位超时由 8 秒收紧至 6 秒，并关闭高精度定位以降低移动端耗电。
+
 ## [1.2.0] - 2026-12-09
 
 ### 新增
