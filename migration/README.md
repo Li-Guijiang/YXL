@@ -384,3 +384,53 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 1. `build2.sh` 系列脚本不含 `.next` 备份步骤，只有最初的 `build.sh` 有；每次构建前应确认备份存在，否则 OOM 后无法回滚。
 2. 低内存服务器上 `--max-old-space-size=1150` 仍有概率触发 OOM（退出码 137），实测 `900` 可稳定完成构建。
 3. 构建脚本末端的 `pm2 restart` 偶尔不生效，构建后须单独确认三个服务状态并手动重启。
+
+
+---
+
+## 十二、学院场景页（K2 信息学院 3 楼三维实景）
+
+### 12.1 需求
+
+用户在 WorkBuddy 中提出：把其域实景（XGRIDS）公开分享页
+`https://lcc-viewer.xgrids.cloud/pub/fe96be35-1fa9-4d08-8706-10352367ef19`
+里的场景「复制搬运」到 `https://liguijiang.com/yxl`，单独做一个标签页，命名为「杨小丽的学院场景」。
+
+### 12.2 数据勘察
+
+1. 分享页为 Vue SPA；三维清单接口为
+   `GET https://api-gw.xgrids.cloud/front-api/lcc-model/user_pub/url?urlKey=<key>`，返回 `.lcc2` 清单地址。
+2. `.lcc2` 为 JSON：`splatType=.sog`、`totalSplats=7,035,735`、`totalLevels=4`，一级八叉树瓦片 31 个，`modeSize≈219 MB`。
+3. `info/report.json`：设备 K2、扫描 599 s、建模 10:30:11、点云 3,771,260；`info/poses.json`：5,987 帧 SLAM 位姿（10 Hz，行走 214 m）。
+4. 分享页未设置 `X-Frame-Options` / CSP `frame-ancestors`，可被跨域 iframe 嵌入。
+
+### 12.3 实现方案
+
+1. 页面：`app/academy/page.tsx`（客户端组件）、`app/academy/layout.tsx`（metadata）、`app/academy/mapData.ts`（轨迹与瓦片投影数据）。
+2. 三维本体：iframe 懒加载嵌入原分享页，保持官方交互与 4 级 LOD 流式加载；首屏为本地封面截图 + 「进入实景漫游」按钮，约 219 MB 资源首次点击才开始加载。
+3. 页面另含：全屏按钮、新窗口兜底、6 张场景截图 lightbox、SLAM 轨迹 SVG（5,987 帧投影）、场景数据档案与来源说明。
+4. 截图：headless Chrome + CDP 驱动分享页（隐藏 UI、强制高质量、第一人称行走），Pillow 裁切压缩为 1400px JPEG，共约 360 KB。
+5. 导航：`components/layout/Navbar.tsx` 与 `components/ui/RadialMenu.tsx` 增加 `/academy`（学院，`Box` 图标）；13 项导航在 1024–1279 px 隐藏图标、低于 1024 px 收进汉堡菜单，避免挤压换行。
+6. 静态资源：`public/images/academy/`（cover + 5 张截图）。
+
+### 12.4 Nginx 变更
+
+1. `/yxl` 与 `/yxl/` 的 CSP 增加 `frame-src https://lcc-viewer.xgrids.cloud`，否则 iframe 会被默认 `default-src 'self'` 拦截。
+2. 新增 `location /yxl/images/academy/` 直供截图，`Cache-Control: public, max-age=604800`。
+3. 完整参考配置见 `migration/nginx/liguijiang.com.yxl.conf`。
+
+### 12.5 构建与验收
+
+1. 低内存（1.8 GB）构建经验：`--max-old-space-size=460~560` 可稳定完成；构建前停 MySQL/pm2/nginx 并 `drop_caches`。700 MB 仍会随机 OOM（退出码 137），故配套脚本带 `.next` 备份、两次降级重试与失败自动回滚，见 `migration/scripts/25-build-with-fallback.sh`。
+2. 构建产物 BUILD_ID：`G11ifO8dQhfKikTQ7iA_I`（2026-12-09 23:15，heap 460）。
+3. 站点 21 个 URL 全部 200（含 `/yxl/academy`、`/yxl/images/academy/*`、`/yxl/api/music`、`/yxl/wish/`）。
+4. iframe 实测：点击「进入实景漫游」后分享页在卡片内加载并渲染三维场景（进度条可见），无 CSP 拦截。
+5. 桌面 1440/1280/1024 与移动端 430 px 整页截图：无横向溢出，导航单行不换行。
+6. 歌词复核：歌单 9 首歌的 `/yxl/api/music?lrc=<id>` 全部 200 且返回 LRC（9/9），音乐页首屏即显示歌词。
+
+### 12.6 复现文件
+
+- `migration/scene/`：页面源码、导航补丁、mapData、截图与生成脚本。
+- `migration/scripts/25-build-with-fallback.sh`：带备份/重试/回滚的构建脚本。
+- `migration/scripts/26-cdp-netcap.py`：CDP 页面抓包与截图工具。
+- `migration/scripts/27-final-check.sh`：全路由与响应头验收脚本。
