@@ -78,7 +78,12 @@ PORT=8099 ADMIN_TOKEN=xxx node server.js
 
 ## 备案
 
-页脚固定展示 `黔ICP备2026016307号-2` 并链接工信部备案系统，请勿删除。
+全站三处（主站 `/yxl`、静态保底页 `/yxl/wish/`、管理后台 `/yxl/admin/`）页脚均固定展示以下备案信息，请勿删除：
+
+1. 工信部备案：`黔ICP备2026016307号-1`，链接 `https://beian.miit.gov.cn/`；
+2. 公安联网备案：`贵公网安备520522022522645号`，链接 `https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=520522022522645`，配警徽图标 `public/images/gongan-beian.png`（图标内嵌于静态页，双击本地文件亦可显示）。
+
+备案部署脚本见 `migration/scripts/14-gongan-beian.sh` 与 `15-admin-beian.sh`。
 
 ## License
 
