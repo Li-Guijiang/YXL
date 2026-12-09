@@ -297,7 +297,7 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 
 ### 9.2 处置
 
-1. **反向地理编码本地化**：新增 `components/widgets/toolbox/cnCities.ts`，内置 98 个主要城市坐标，`resolveCity()` 采用 Haversine 最近邻匹配。最近城市超过 150 公里或坐标落在境外时返回 `null`，调用方不传 `city` 参数，由天气接口按 IP 兜底，避免显示错误城市。
+1. **反向地理编码本地化**：新增 `components/widgets/toolbox/cnCities.ts`，内置 104 个主要城市坐标，`resolveCity()` 采用 Haversine 最近邻匹配。最近城市超过 150 公里或坐标落在境外时返回 `null`，调用方不传 `city` 参数，由天气接口按 IP 兜底，避免显示错误城市。
 2. **站点图标**：改用 `favicon.im`，实测返回 `image/svg+xml`。
 3. **Python 运行时**：改用 `registry.npmmirror.com/pyodide/0.27.0/files/`，含 `pyodide.js`、`pyodide.asm.wasm`、`pyodide-lock.json` 全部资源。
 4. **CSP 同步**：移除 `nominatim.openstreetmap.org`，`connect-src` 与 `script-src` 放行 `registry.npmmirror.com`，避免白名单与实际依赖脱节。
