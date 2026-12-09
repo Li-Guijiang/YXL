@@ -1,8 +1,10 @@
 #!/bin/bash
 set -uo pipefail
+# 口令须通过环境变量 ADMIN_PASS 注入，脚本内不保存任何明文口令。
+: "${ADMIN_PASS:?请先设置 ADMIN_PASS 环境变量}"
 
 echo "=== 1. 生成口令哈希 ==="
-HASH=$(/www/wwwroot/yxl/venv/bin/python3 -c "import bcrypt; print(bcrypt.hashpw(b'Yxl@2026', bcrypt.gensalt(12)).decode())")
+HASH=$(ADMIN_PASS="$ADMIN_PASS" /www/wwwroot/yxl/venv/bin/python3 -c "import os,bcrypt; print(bcrypt.hashpw(os.environ['ADMIN_PASS'].encode(), bcrypt.gensalt(12)).decode())")
 echo "哈希长度：${#HASH}"
 
 echo "=== 2. 更新管理员信息 ==="
@@ -23,7 +25,7 @@ bash /root/dbrun.sh /tmp/update_user.sql
 echo "=== 3. 登录测试 ==="
 curl -s -m 10 -X POST http://127.0.0.1:8000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"Yxl@2026"}' | head -c 200
+  -d "{\"username\":\"admin\",\"password\":\"$ADMIN_PASS\"}" | head -c 200
 echo
 
 echo "=== 4. 留言接口（游客发表）==="
