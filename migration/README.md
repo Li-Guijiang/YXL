@@ -313,3 +313,13 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 3. `NODE_OPTIONS=--max-old-space-size=1150`，堆上限高于物理余量会触发 OOM Killer；
 4. 构建前 `cp -a .next .next.bak-<时分秒>`，构建失败时 `rm -rf .next && cp -a 备份 .next` 即可恢复服务；
 5. 构建需数分钟，SSH 长连接可能被中断，建议 `setsid nohup ... > /tmp/build.log` 后台执行后轮询日志。
+
+### 9.4 静态保底页留言数据清理
+
+`yxl-wish` 服务在内存中持有留言列表，并在进程退出时把内存数据写回 `wish/data/comments.json`。因此直接编辑 JSON 文件会在下一次重启时被覆盖。正确顺序：
+
+1. `pm2 stop yxl-wish`，等待 2 秒让进程完成写入；
+2. 再把 `data/comments.json` 的 `items` 置为空数组；
+3. 最后 `pm2 start yxl-wish`，通过 `GET /yxl/wish/api/comments` 确认 `total: 0`。
+
+主站留言存放在 MySQL 表 `message`，不受此限制。
