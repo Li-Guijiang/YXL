@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { Bookmark, ExternalLink } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Bookmark, ChevronDown, ExternalLink, Search, Shuffle } from "lucide-react";
 import { getBookmarks } from "@/app/api";
 import type { BookmarkCategory, BookmarkSite } from "@/app/api";
 
@@ -43,6 +43,30 @@ export default function BookmarkPage() {
   const [data, setData] = useState<BookmarkCategory[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [query, setQuery] = useState("");
+  const [collapsed, setCollapsed] = useState<number[]>([]);
+  const [spotlight, setSpotlight] = useState<number | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return data;
+    return data
+      .map((cat) => ({
+        ...cat,
+        sites: cat.sites.filter(
+          (s) => s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)
+        ),
+      }))
+      .filter((cat) => cat.sites.length > 0);
+  }, [data, query]);
+
+  const pickRandom = () => {
+    const all = filtered.flatMap((cat) => cat.sites);
+    if (!all.length) return;
+    const target = all[Math.floor(Math.random() * all.length)];
+    setSpotlight(target.id);
+    window.setTimeout(() => setSpotlight((cur) => (cur === target.id ? null : cur)), 3200);
+  };
 
   useEffect(() => {
     getBookmarks()
@@ -86,6 +110,28 @@ export default function BookmarkPage() {
         )}
       </motion.div>
 
+      {/* 搜索与互动 */}
+      <div className="mb-8 flex flex-col sm:flex-row gap-3 sm:items-center">
+        <div className="relative flex-1 max-w-md">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索站点名称或简介..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/40 dark:bg-slate-800/50 border border-white/40 dark:border-white/10 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-sky-400 transition-colors"
+          />
+        </div>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.94 }}
+          onClick={pickRandom}
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-500 text-white text-sm font-medium shadow-lg shadow-sky-500/20 hover:bg-sky-600"
+        >
+          <Shuffle className="w-4 h-4" /> 随机逛逛
+        </motion.button>
+      </div>
+
       {/* Loading */}
       {loading ? (
         <div className="text-center py-20 text-slate-400">加载中...</div>
@@ -103,92 +149,118 @@ export default function BookmarkPage() {
         </div>
       ) : (
         <div className="space-y-10 md:space-y-14">
-          {data.map((category, catIndex) => (
-            <motion.section
-              key={category.id}
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: catIndex * 0.1 }}
-            >
-              {/* Category Header */}
-              <div className="flex items-center gap-2.5 mb-4 md:mb-6">
-                <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white">
-                  {category.name}
-                </h2>
-                <span className="text-xs text-slate-400 bg-slate-100/50 dark:bg-slate-700/50 px-2 py-0.5 rounded-full">
-                  {category.sites.length}
-                </span>
-              </div>
-              {category.description && (
-                <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mb-4 -mt-2">
-                  {category.description}
-                </p>
-              )}
-
-              {/* Site Cards */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "10px" }}>
-                {category.sites.map((site, siteIndex) => (
-                  <motion.a
-                    key={site.id}
-                    href={site.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      duration: 0.3,
-                      delay: catIndex * 0.1 + siteIndex * 0.03
-                    }}
-                    className="group relative flex items-center gap-2.5 p-2.5 rounded-xl bg-white/30 dark:bg-slate-800/30 backdrop-blur-sm border border-transparent hover:border-sky-200 dark:hover:border-sky-800 transition-all duration-300 cursor-pointer"
+          {filtered.map((category, catIndex) => {
+            const isCollapsed = collapsed.includes(category.id);
+            return (
+              <motion.section
+                layout
+                key={category.id}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: catIndex * 0.1 }}
+              >
+                {/* Category Header */}
+                <div className="flex items-center gap-2.5 mb-4 md:mb-6">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setCollapsed((prev) => prev.includes(category.id) ? prev.filter((id) => id !== category.id) : [...prev, category.id])}
+                    className="inline-flex items-center gap-2 group"
                   >
-                    {/* Icon */}
-                    <div className="shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-slate-100/60 dark:bg-slate-700/40 flex items-center justify-center group-hover:animate-[icon-jelly_2s_ease-in-out]">
-                      {getIcon(site) ? (
-                        <img
-                          src={getIcon(site)}
-                          alt={site.name}
-                          className="w-full h-full object-cover"
-                          onError={e => {
-                            const t = e.target as HTMLImageElement;
-                            t.style.display = "none";
-                            const span = t.nextElementSibling as HTMLElement;
-                            if (span) span.style.display = "flex";
-                          }}
-                        />
-                      ) : null}
-                      <span
-                        className="text-sm font-bold text-sky-500 items-center justify-center"
-                        style={{ display: getIcon(site) ? "none" : "flex" }}
-                      >
-                        {site.name[0]}
-                      </span>
-                    </div>
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
-                        {site.name}
-                      </h3>
-                      <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">
-                        {site.description}
-                      </p>
-                    </div>
-                    {/* Hover: top-right tags + link */}
-                    <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                      {site.platforms.slice(0, 2).map(p => (
-                        <span
-                          key={p}
-                          className="text-[8px] font-medium tracking-wider uppercase text-sky-500/70"
-                        >
-                          {p}
-                        </span>
-                      ))}
-                      <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-500 transition-colors" />
-                    </div>
-                  </motion.a>
-                ))}
-              </div>
-            </motion.section>
-          ))}
+                    <motion.span animate={{ rotate: isCollapsed ? -90 : 0 }} className="text-slate-400 group-hover:text-sky-500">
+                      <ChevronDown className="w-4 h-4" />
+                    </motion.span>
+                    <h2 className="text-lg md:text-xl font-bold text-slate-800 dark:text-white group-hover:text-sky-600 dark:group-hover:text-sky-400">
+                      {category.name}
+                    </h2>
+                    <span className="text-xs text-slate-400 bg-slate-100/50 dark:bg-slate-700/50 px-2 py-0.5 rounded-full">
+                      {category.sites.length}
+                    </span>
+                  </motion.button>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {!isCollapsed && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      className="overflow-hidden"
+                    >
+                      {category.description && (
+                        <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 mb-4">
+                          {category.description}
+                        </p>
+                      )}
+
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "10px" }}>
+                        <AnimatePresence mode="popLayout">
+                          {category.sites.map((site, siteIndex) => (
+                            <motion.a
+                              layout
+                              key={site.id}
+                              href={site.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                              animate={{ opacity: 1, y: 0, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.9 }}
+                              transition={{ duration: 0.3, delay: siteIndex * 0.03 }}
+                              whileHover={{ y: -3, scale: 1.02 }}
+                              className={`group relative flex items-center gap-2.5 p-2.5 rounded-xl bg-white/30 dark:bg-slate-800/30 backdrop-blur-sm border hover:border-sky-200 dark:hover:border-sky-800 transition-colors duration-300 cursor-pointer ${
+                                spotlight === site.id ? "border-sky-400 ring-2 ring-sky-400/40 animate-pulse" : "border-transparent"
+                              }`}
+                            >
+                              <div className="shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-slate-100/60 dark:bg-slate-700/40 flex items-center justify-center group-hover:animate-[icon-jelly_2s_ease-in-out]">
+                                {getIcon(site) ? (
+                                  <img
+                                    src={getIcon(site)}
+                                    alt={site.name}
+                                    className="w-full h-full object-cover"
+                                    onError={e => {
+                                      const t = e.target as HTMLImageElement;
+                                      t.style.display = "none";
+                                      const span = t.nextElementSibling as HTMLElement;
+                                      if (span) span.style.display = "flex";
+                                    }}
+                                  />
+                                ) : null}
+                                <span
+                                  className="text-sm font-bold text-sky-500 items-center justify-center"
+                                  style={{ display: getIcon(site) ? "none" : "flex" }}
+                                >
+                                  {site.name[0]}
+                                </span>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <h3 className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                                  {site.name}
+                                </h3>
+                                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5 line-clamp-1">
+                                  {site.description}
+                                </p>
+                              </div>
+                              <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                {site.platforms.slice(0, 2).map(p => (
+                                  <span key={p} className="text-[8px] font-medium tracking-wider uppercase text-sky-500/70">{p}</span>
+                                ))}
+                                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-500 transition-colors" />
+                              </div>
+                            </motion.a>
+                          ))}
+                        </AnimatePresence>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.section>
+            );
+          })}
+          {filtered.length === 0 && (
+            <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center text-sm text-slate-400 py-12">
+              没有匹配「{query}」的收藏站点
+            </motion.p>
+          )}
         </div>
       )}
     </div>
