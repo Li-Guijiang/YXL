@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Users, ExternalLink, X } from "lucide-react";
+import { Users, ExternalLink, X, Shuffle, Sparkles, Heart } from "lucide-react";
 import { getFriendLinks, type FriendLinkItem } from "@/app/api";
 import MessageBottle from "@/components/icons/MessageBottle";
 
@@ -50,6 +50,9 @@ export default function FriendsPage() {
   const [friends, setFriends] = useState<FriendLinkItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [scatterSeed, setScatterSeed] = useState(0);
+  const [greeted, setGreeted] = useState<number[]>([]);
+  const [sparkles, setSparkles] = useState<number | null>(null);
   const [active, setActive] = useState<FriendLinkItem | null>(null);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -73,12 +76,32 @@ export default function FriendsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const positions = useMemo(() => (friends.length ? randomScatter(friends.length) : []), [friends.length]);
+  const positions = useMemo(() => (friends.length ? randomScatter(friends.length) : []), [friends.length, scatterSeed]);
 
   // 拖拽状态
   const [offsets, setOffsets] = useState<Record<number, { dx: number; dy: number }>>({});
   const dragRef = useRef<{ id: number; startX: number; startY: number; startDx: number; startDy: number; moved: boolean } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  const shakeBottles = () => {
+    setScatterSeed((n) => n + 1);
+    setOffsets({});
+  };
+
+  const pickRandom = () => {
+    if (!friends.length) return;
+    const pick = friends[Math.floor(Math.random() * friends.length)];
+    setActive(pick);
+    setSparkles(pick.id);
+    window.setTimeout(() => setSparkles((cur) => (cur === pick.id ? null : cur)), 1600);
+  };
+
+  const greetFriend = () => {
+    if (!active) return;
+    setGreeted((prev) => (prev.includes(active.id) ? prev : [...prev, active.id]));
+    setSparkles(active.id);
+    window.setTimeout(() => setSparkles((cur) => (cur === active.id ? null : cur)), 1600);
+  };
 
   const handleMouseDown = useCallback((e: React.MouseEvent, id: number) => {
     const cur = offsets[id] || { dx: 0, dy: 0 };
@@ -117,6 +140,29 @@ export default function FriendsPage() {
               ? `漂流瓶 · ${friends.length} 个精选站点，先在这里陪你`
               : `漂流瓶 · 来自远方的 ${friends.length} 个朋友`}
         </p>
+        <div className="mt-3 ml-7 md:ml-10 flex flex-wrap gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={shakeBottles}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-800/60 border border-white/50 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 hover:text-sky-600 transition-colors"
+          >
+            <Shuffle className="w-3.5 h-3.5" /> 摇晃瓶子
+          </motion.button>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={pickRandom}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-500 text-white text-xs shadow-md shadow-sky-500/20 hover:bg-sky-600"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> 拾起一瓶
+          </motion.button>
+          {greeted.length > 0 && (
+            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-rose-500/10 text-rose-500 text-xs">
+              <Heart className="w-3.5 h-3.5 fill-rose-500" /> 已打招呼 {greeted.length}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* 散落区域 - 固定高度 */}
@@ -149,6 +195,17 @@ export default function FriendsPage() {
               >
                 <div className="relative transition-transform duration-300 group-hover:scale-110">
                   <MessageBottle size={bottleSize} />
+                  {sparkles === friend.id && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <motion.div
+                        initial={{ scale: 0.4, opacity: 1 }}
+                        animate={{ scale: 2.2, opacity: 0 }}
+                        transition={{ duration: 1.2 }}
+                        className="absolute w-14 h-14 rounded-full border-2 border-sky-400"
+                      />
+                      <Sparkles className="w-7 h-7 text-amber-400 animate-spin" />
+                    </div>
+                  )}
                   <div className="absolute -bottom-4 md:-bottom-5 left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
                     <span className="px-2 py-0.5 md:px-3 md:py-1 rounded-full bg-white/80 dark:bg-slate-800/80 backdrop-blur-md text-[10px] md:text-xs font-bold text-slate-700 dark:text-slate-200 shadow-lg border border-white/40 dark:border-white/10">
                       {friend.name}
@@ -230,15 +287,39 @@ export default function FriendsPage() {
               <p className="text-xs md:text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-4 md:mb-6">
                 {active.description || "这个朋友很懒，没有留下描述~"}
               </p>
-              <a
-                href={active.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 md:gap-2 px-4 py-2 md:px-6 md:py-2.5 rounded-full bg-sky-500 text-white text-xs md:text-sm font-medium hover:bg-sky-600 transition-colors shadow-lg shadow-sky-500/20"
-              >
-                <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4" />
-                访问主页
-              </a>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={greetFriend}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 md:px-5 md:py-2.5 rounded-full text-xs md:text-sm font-medium transition-colors ${
+                    greeted.includes(active.id)
+                      ? "bg-rose-500 text-white"
+                      : "bg-white/60 dark:bg-slate-700/60 text-slate-600 dark:text-slate-200 hover:text-rose-500"
+                  }`}
+                >
+                  <Heart className={`w-3.5 h-3.5 md:w-4 md:h-4 ${greeted.includes(active.id) ? "fill-white" : ""}`} />
+                  {greeted.includes(active.id) ? "已打招呼" : "打个招呼"}
+                </motion.button>
+                <a
+                  href={active.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 md:gap-2 px-4 py-2 md:px-6 md:py-2.5 rounded-full bg-sky-500 text-white text-xs md:text-sm font-medium hover:bg-sky-600 transition-colors shadow-lg shadow-sky-500/20"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 md:w-4 md:h-4" />
+                  访问主页
+                </a>
+              </div>
+              {greeted.includes(active.id) && (
+                <motion.p
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-3 text-[11px] text-rose-500"
+                >
+                  已把一句问候放进瓶子里，漂向 {active.name}
+                </motion.p>
+              )}
             </motion.div>
           </motion.div>
         )}
