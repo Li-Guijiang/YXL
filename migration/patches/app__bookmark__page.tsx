@@ -6,6 +6,28 @@ import { Bookmark, ExternalLink } from "lucide-react";
 import { getBookmarks } from "@/app/api";
 import type { BookmarkCategory, BookmarkSite } from "@/app/api";
 
+// 后台未添加收藏时展示本站精选，避免页面空置
+const FEATURED_BOOKMARKS: BookmarkCategory[] = [
+  {
+    id: 901, name: "日常工具", icon: "tool", description: "写东西、查资料、做图时会反复打开的站点", sort: 1, created_at: "2026-12-10T00:00:00",
+    sites: [
+      { id: 1, category_id: 901, name: "腾讯文档", url: "https://docs.qq.com", icon: "", description: "在线协作文档与表格", platforms: ["web"], sort: 1, created_at: "2026-12-10T00:00:00" },
+      { id: 2, category_id: 901, name: "MDN Web Docs", url: "https://developer.mozilla.org/zh-CN/", icon: "", description: "前端开发查阅手册", platforms: ["web"], sort: 2, created_at: "2026-12-10T00:00:00" },
+      { id: 3, category_id: 901, name: "Canva", url: "https://www.canva.cn", icon: "", description: "快速做封面与海报", platforms: ["web"], sort: 3, created_at: "2026-12-10T00:00:00" },
+      { id: 4, category_id: 901, name: "Remove.bg", url: "https://www.remove.bg", icon: "", description: "一键抠图与换背景", platforms: ["web"], sort: 4, created_at: "2026-12-10T00:00:00" },
+    ],
+  },
+  {
+    id: 902, name: "灵感与阅读", icon: "spark", description: "发呆、找灵感、顺便看看世界", sort: 2, created_at: "2026-12-10T00:00:00",
+    sites: [
+      { id: 5, category_id: 902, name: "哔哩哔哩", url: "https://www.bilibili.com", icon: "", description: "视频与学习资料", platforms: ["web"], sort: 1, created_at: "2026-12-10T00:00:00" },
+      { id: 6, category_id: 902, name: "豆瓣", url: "https://www.douban.com", icon: "", description: "书影音与小组", platforms: ["web"], sort: 2, created_at: "2026-12-10T00:00:00" },
+      { id: 7, category_id: 902, name: "少数派", url: "https://sspai.com", icon: "", description: "效率工具与生活方式", platforms: ["web"], sort: 3, created_at: "2026-12-10T00:00:00" },
+      { id: 8, category_id: 902, name: "GitHub", url: "https://github.com", icon: "", description: "代码、项目与开源社区", platforms: ["web"], sort: 4, created_at: "2026-12-10T00:00:00" },
+    ],
+  },
+];
+
 /** 如果有自定义 icon 就用，否则自动获取网站 favicon */
 function getIcon(site: BookmarkSite): string {
   if (site.icon) return site.icon;
@@ -20,11 +42,18 @@ function getIcon(site: BookmarkSite): string {
 export default function BookmarkPage() {
   const [data, setData] = useState<BookmarkCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isFeatured, setIsFeatured] = useState(false);
 
   useEffect(() => {
     getBookmarks()
-      .then(setData)
-      .catch(() => {})
+      .then((list) => {
+        setIsFeatured(!list?.length);
+        setData(list?.length ? list : FEATURED_BOOKMARKS);
+      })
+      .catch(() => {
+        setIsFeatured(true);
+        setData(FEATURED_BOOKMARKS);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -46,6 +75,15 @@ export default function BookmarkPage() {
         <p className="text-slate-500 dark:text-slate-400 mt-2 ml-10 md:ml-11 text-sm md:text-base">
           收集常用的好用站点和工具
         </p>
+        {isFeatured && !loading && (
+          <motion.p
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="mt-2 ml-10 md:ml-11 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-[11px]"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-500" /> 后台还没有收藏，先展示本站精选
+          </motion.p>
+        )}
       </motion.div>
 
       {/* Loading */}
