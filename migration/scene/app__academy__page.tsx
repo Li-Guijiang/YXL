@@ -415,14 +415,6 @@ export default function AcademyPage() {
                 </div>
               ))}
             </dl>
-            <a
-              href={VIEWER_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
-            >
-              打开原始分享页 <ExternalLink className="w-3.5 h-3.5" />
-            </a>
           </div>
         </div>
         <p className="mt-4 text-[11px] leading-5 text-slate-400 dark:text-slate-500">
