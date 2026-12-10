@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, type ChangeEvent } from "react";
+import { useState, useEffect, useRef, type ChangeEvent, type ClipboardEvent as ReactClipboardEvent } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,6 +14,7 @@ import {
   ChevronUp,
   Trash2,
   ImagePlus,
+  X,
 } from "lucide-react";
 
 function GithubIcon({ className }: { className?: string }) {
@@ -33,6 +34,7 @@ import {
   likeMessage,
   deleteMessage,
   uploadAvatar,
+  uploadMessageImage,
   getGithubUser,
   type MessageItem,
 } from "@/app/api/messages";
@@ -170,6 +172,10 @@ export default function MessagesPage() {
     return null;
   });
   const [inputValue, setInputValue] = useState("");
+  const [pendingImages, setPendingImages] = useState<string[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [nickname, setNickname] = useState("");
   const [avatar, setAvatar] = useState<string>(() => {
     if (typeof window === "undefined") return "";
@@ -288,7 +294,7 @@ export default function MessagesPage() {
   }
 
   async function handleSubmit() {
-    if (!inputValue.trim() || submitting) return;
+    if ((!inputValue.trim() && pendingImages.length === 0) || submitting || uploadingImages) return;
     setSubmitting(true);
     try {
       const created = await createMessage({
@@ -296,6 +302,7 @@ export default function MessagesPage() {
         parent_id: replyTo?.id,
         nickname: nickname.trim() || undefined,
         avatar: avatar || undefined,
+        images: pendingImages,
       });
       // 创建接口不回传归属标记，本地提交成功后立即标记为本人所有，
       // 避免删除按钮等到下一轮轮询才出现。
@@ -331,6 +338,7 @@ export default function MessagesPage() {
       }
       saveMyMessages([...readMyMessages(), newMsg]);
       setInputValue("");
+      setPendingImages([]);
       setReplyTo(null);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "发送失败";
@@ -358,6 +366,34 @@ export default function MessagesPage() {
       setUploadingAvatar(false);
       e.target.value = "";
     }
+  }
+
+  async function handleMessageImages(files: File[] | FileList) {
+    const list = Array.from(files).filter((f) => f.type.startsWith("image/")).slice(0, 8 - pendingImages.length);
+    if (!list.length) return;
+    setUploadingImages(true);
+    try {
+      const urls: string[] = [];
+      for (const file of list) {
+        urls.push(await uploadMessageImage(file));
+      }
+      setPendingImages((prev) => [...prev, ...urls].slice(0, 8));
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "图片上传失败");
+    } finally {
+      setUploadingImages(false);
+      if (imageInputRef.current) imageInputRef.current.value = "";
+    }
+  }
+
+  function handlePaste(e: ReactClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(e.clipboardData.items)
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+      .map((item) => item.getAsFile())
+      .filter((f): f is File => Boolean(f));
+    if (!files.length) return;
+    e.preventDefault();
+    void handleMessageImages(files);
   }
 
   async function handleDelete(msgId: number) {
@@ -553,10 +589,35 @@ export default function MessagesPage() {
                 onChange={handleAvatarFile}
               />
             </div>
+            {pendingImages.length > 0 && (
+              <div className="mb-3 flex flex-wrap gap-2">
+                {pendingImages.map((url) => (
+                  <div key={url} className="relative group">
+                    <img
+                      src={url}
+                      alt="待发送图片"
+                      className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover border border-white/30 dark:border-white/10"
+                    />
+                    <button
+                      type="button"
+                      aria-label="移除图片"
+                      onClick={() => setPendingImages((prev) => prev.filter((u) => u !== url))}
+                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 text-white flex items-center justify-center opacity-90 hover:bg-rose-500"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {uploadingImages && (
+                  <span className="self-center text-[10px] text-slate-400">图片上传中...</span>
+                )}
+              </div>
+            )}
             <textarea
               ref={inputRef}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
+              onPaste={handlePaste}
               placeholder={replyTo ? "写下你的回复..." : "说点什么吧..."}
               disabled={false}
               rows={3}
@@ -568,14 +629,34 @@ export default function MessagesPage() {
               className="w-full bg-transparent text-xs md:text-sm text-slate-700 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none outline-none disabled:cursor-not-allowed disabled:opacity-50"
             />
             <div className="flex items-center justify-between mt-2 pt-2 md:mt-3 md:pt-3 border-t border-slate-200/50 dark:border-white/5">
-              <span className="text-[10px] md:text-xs text-slate-400">
-                <span className="hidden md:inline">Ctrl + Enter 发送</span>
-                <span className="md:hidden">输入后点击发送</span>
-              </span>
+              <div className="flex items-center gap-2 min-w-0">
+                <button
+                  type="button"
+                  aria-label="添加图片"
+                  title="选择图片或直接粘贴截图"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={uploadingImages || pendingImages.length >= 8}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-sky-500 hover:bg-sky-500/10 disabled:opacity-40 transition-colors shrink-0"
+                >
+                  <ImagePlus className="w-4 h-4" />
+                </button>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => void handleMessageImages(e.target.files || [])}
+                />
+                <span className="text-[10px] md:text-xs text-slate-400 truncate">
+                  <span className="hidden md:inline">Ctrl + Enter 发送 · 可直接粘贴截图</span>
+                  <span className="md:hidden">可粘贴图片 · 点击发送</span>
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={!inputValue.trim() || submitting}
+                disabled={(!inputValue.trim() && pendingImages.length === 0) || submitting || uploadingImages}
                 className="flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2 md:min-h-0 md:px-4 md:py-1.5 rounded-full bg-sky-500 text-xs font-medium text-white hover:bg-sky-600 active:bg-sky-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
                 <Send className="w-4 h-4 md:w-3.5 md:h-3.5" />
@@ -634,10 +715,67 @@ export default function MessagesPage() {
               onReply={startReply}
               onToggleReplies={toggleReplies}
               onDelete={handleDelete}
+              onPreview={setPreviewImage}
             />
           </motion.div>
         ))}
       </div>
+
+      {/* 图片大图查看 */}
+      <AnimatePresence>
+        {previewImage && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setPreviewImage(null)}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 cursor-zoom-out"
+          >
+            <button
+              type="button"
+              aria-label="关闭图片"
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20"
+              onClick={() => setPreviewImage(null)}
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <img
+              src={previewImage}
+              alt="留言图片大图"
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full object-contain rounded-lg shadow-2xl cursor-default"
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function MessageImages({
+  images,
+  onPreview,
+}: {
+  images?: string[];
+  onPreview: (url: string) => void;
+}) {
+  if (!images?.length) return null;
+  return (
+    <div className={`grid gap-2 mb-3 md:mb-4 ${images.length === 1 ? "grid-cols-1 max-w-xs" : "grid-cols-2 md:grid-cols-3"}`}>
+      {images.map((url) => (
+        <button
+          key={url}
+          type="button"
+          onClick={() => onPreview(url)}
+          className="relative block overflow-hidden rounded-lg border border-white/30 dark:border-white/10 bg-slate-100/50 dark:bg-slate-700/40 group"
+        >
+          <img
+            src={url}
+            alt="留言图片"
+            className={`w-full object-cover transition-transform duration-300 group-hover:scale-105 ${images.length === 1 ? "max-h-64" : "h-24 md:h-32"}`}
+          />
+        </button>
+      ))}
     </div>
   );
 }
@@ -650,6 +788,7 @@ function MessageCard({
   onReply,
   onToggleReplies,
   onDelete,
+  onPreview,
 }: {
   msg: MessageItem;
   likedIds: Set<number>;
@@ -658,6 +797,7 @@ function MessageCard({
   onReply: (msg: MessageItem) => void;
   onToggleReplies: (id: number) => void;
   onDelete: (id: number) => void;
+  onPreview: (url: string) => void;
 }) {
   const isExpanded = expandedReplies.has(msg.id);
   const flatReplies = flattenReplies(msg.replies ?? []);
@@ -692,9 +832,12 @@ function MessageCard({
         </div>
 
         {/* 内容 */}
-        <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap mb-3 md:mb-4">
-          {msg.content}
-        </p>
+        {msg.content && (
+          <p className="text-xs md:text-sm text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap mb-3 md:mb-4">
+            {msg.content}
+          </p>
+        )}
+        <MessageImages images={msg.images} onPreview={onPreview} />
 
         {/* 操作栏 */}
         <div className="flex items-center gap-2 md:gap-4 pt-2 md:pt-3 border-t border-slate-200/50 dark:border-white/5">
@@ -773,6 +916,7 @@ function MessageCard({
                   likedIds={likedIds}
                   onLike={onLike}
                   onReply={onReply}
+                  onPreview={onPreview}
                 />
               ))}
             </div>
@@ -788,11 +932,13 @@ function ReplyCard({
   likedIds,
   onLike,
   onReply,
+  onPreview,
 }: {
   reply: MessageItem & { replyToUser?: string };
   likedIds: Set<number>;
   onLike: (id: number) => void;
   onReply: (msg: MessageItem) => void;
+  onPreview: (url: string) => void;
 }) {
   return (
     <div className="px-3 py-2 md:px-5 md:py-3 border-b border-slate-200/30 dark:border-white/5 last:border-0">
@@ -819,6 +965,7 @@ function ReplyCard({
             )}
             {reply.content}
           </p>
+          <MessageImages images={reply.images} onPreview={onPreview} />
           <div className="flex items-center gap-2 md:gap-3 mt-1.5 md:mt-2">
             <button
               type="button"

@@ -13,6 +13,7 @@ export interface MessageItem {
   nickname?: string;
   avatar?: string;
   is_owner?: boolean;
+  images?: string[];
   replies: MessageItem[];
 }
 
@@ -32,6 +33,7 @@ export function createMessage(data: {
   parent_id?: number;
   nickname?: string;
   avatar?: string;
+  images?: string[];
 }) {
   return request<MessageItem>("/api/messages", {
     method: "POST",
@@ -64,6 +66,19 @@ export async function uploadAvatar(file: File): Promise<string> {
     body: form,
   });
   if (!res.ok) throw new Error(`头像上传失败 (${res.status})`);
+  const data = await res.json();
+  return data.url as string;
+}
+
+/** 上传留言配图（公开接口，后端等比缩放并转为 WEBP，限制 8MB） */
+export async function uploadMessageImage(file: File): Promise<string> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${BASE_URL}/api/upload/message-image`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) throw new Error(`图片上传失败 (${res.status})`);
   const data = await res.json();
   return data.url as string;
 }
