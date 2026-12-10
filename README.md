@@ -1,6 +1,30 @@
-# YXL
+<div align="center">
 
-本仓库属于杨小丽，存放专属站点 [liguijiang.com/yxl](https://liguijiang.com/yxl) 的所有源码、图片和文字素材。写过无数接口，接收各式各样的请求，处理报错、清理过期缓存是常态。可和她一起备赛、一起调试代码的那些瞬间，我不想让它们被 GC 回收。很多藏在心底的想法没有写进提交日志，就像后台常驻的守护进程，安安静静运行在这里，不打扰、不推送，只等着她主动访问这条专属路由。
+<img src=".github/assets/banner.svg" alt="YXL 专属站点" width="100%">
+
+[![Site](https://img.shields.io/badge/site-liguijiang.com/yxl-0ea5e9?style=for-the-badge&logo=google-chrome&logoColor=white)](https://liguijiang.com/yxl)
+[![Build](https://img.shields.io/github/actions/workflow/status/Li-Guijiang/YXL/ci.yml?branch=main&style=for-the-badge&logo=github&label=CI)](https://github.com/Li-Guijiang/YXL/actions)
+[![Commits](https://img.shields.io/github/commit-activity/t/Li-Guijiang/YXL/main?style=for-the-badge&logo=git&logoColor=white)](https://github.com/Li-Guijiang/YXL/commits/main)
+[![License](https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge)](LICENSE)
+
+<img src=".github/assets/stats.svg" alt="仓库统计" width="100%">
+
+</div>
+
+本仓库属于杨小丽，存放专属站点 [liguijiang.com/yxl](https://liguijiang.com/yxl) 的源码、图片与文字素材。写过无数接口，接收各式各样的请求，处理报错、清理过期缓存是常态。可和她一起备赛、一起调试代码的那些瞬间，我不想让它们被 GC 回收。很多藏在心底的想法没有写进提交日志，就像后台常驻的守护进程，安安静静运行在这里，不打扰、不推送，只等着她主动访问这条专属路由。
+
+<img src=".github/assets/divider.svg" alt="" width="100%">
+
+## 目录
+
+1. [线上结构](#线上结构)
+2. [仓库构成](#仓库构成)
+3. [快速开始](#快速开始)
+4. [接口一览](#接口一览)
+5. [主站维护要点](#主站维护要点)
+6. [管理后台](#管理后台)
+7. [安全](#安全)
+8. [备案](#备案)
 
 ---
 
@@ -8,7 +32,8 @@
 
 | 地址 | 内容 | 技术 |
 | --- | --- | --- |
-| `/yxl` | 主站：文章、碎片、照片墙、留言、归档、关于、音乐 | Next.js + FastAPI + MySQL，`basePath=/yxl` |
+| `/yxl` | 主站：文章、说说、留言、小说、收藏夹、项目、友链、照片墙、归档、音乐、学院场景、关于 | Next.js + FastAPI + MySQL，`basePath=/yxl` |
+| `/yxl/academy` | 杨小丽的学院场景：3DGS 实景三维漫游、场景图集与数据采集信息 | 嵌入其域 XGrids 实景，6 张场景截图 |
 | `/yxl/wish/` | 静态保底页：生日文案、隐藏彩蛋、留言板 | 单文件 HTML + 零依赖 Node 服务 |
 | `/yxl/admin/` | 站点管理：登录后可发布动态、上传照片、管理留言与内容 | Vue SPA，由 FastAPI 静态挂载 |
 
@@ -24,22 +49,24 @@
 | `server.js` | 零依赖 Node 服务：静态托管、留言接口、限流、JSON 持久化 |
 | `migration/` | 迁移手册、脚本、Nginx 配置、前端补丁、内容 SQL |
 | `deploy/` | 静态站与旧域名下线的 Nginx 配置、systemd 单元 |
+| `.github/assets/` | README 动态横幅、统计卡片与分隔线 SVG |
+| `.github/workflows/ci.yml` | 静态检查：JS、Shell、Python 语法与 JSON 校验 |
 | `Dockerfile` | 静态站容器化运行，留言数据挂载持久化 |
 
-## 静态站本地运行
+## 快速开始
 
 ```bash
 node server.js                  # 默认 8080
 PORT=8099 ADMIN_TOKEN=xxx node server.js
 ```
 
-- 页面：`http://127.0.0.1:8080/`
-- 管理：`http://127.0.0.1:8080/admin`
-- 健康检查：`/api/health`
+1. 页面：`http://127.0.0.1:8080/`；
+2. 管理：`http://127.0.0.1:8080/admin`；
+3. 健康检查：`/api/health`。
 
 仅查看页面效果时，直接双击 `public/index.html`；此时留言板会提示需通过线上地址访问。
 
-## 接口
+## 接口一览
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -56,11 +83,12 @@ PORT=8099 ADMIN_TOKEN=xxx node server.js
 2. 改文案与内容：优先在 `/yxl/admin/` 后台操作，或直接维护数据库 `post`、`chatter`、`album`、`photo` 表；
 3. 换照片：放入 `/www/wwwroot/yxl/Kirameku/public/images/yxl/`，Nginx 已直供该目录，无需重建；
 4. 关于页封面：由 Nginx 精确 location 直供 `public/images/9c33b42c990125ea5e9fd540845b1755.png`，替换该文件即可，生成方式见 `migration/scripts/13-refine-about-cover.sh`；
-5. 音乐：歌单 ID 位于 `siteConfig.ts` 的 `cloudMusicPlaylistId`，接口 `/yxl/api/music` 由 Nginx 转发到 3001，勿改动该 location 优先级；
-6. 留言：游客可直接在 `/yxl/messages` 提交，无需登录；管理端在后台「留言管理」；
-7. 重新构建：`bash migration/scripts/03-build.sh`，必须先停服务再构建，1.8 GB 机器无法并行；
-8. 增删路由或改动 `public/` 其他目录的文件，必须重新构建才会生效；
-9. 后台 `dist/` 重建后，须重跑 `migration/scripts/08`、`11`、`12` 号脚本，否则接口前缀、默认发布状态与 CSP 会回退。
+5. 音乐：歌单 ID 位于 `siteConfig.ts` 的 `cloudMusicPlaylistId`；歌词经 `/yxl/api/music?lrc=<id>` 服务端代取，避免 CSP 拦截；
+6. 留言：游客可直接在 `/yxl/messages` 提交，无需登录；列表 4 秒轮询同步，仅本设备可删除自己的留言；
+7. 学院场景：`/yxl/academy` 嵌入 XGrids 实景漫游，图集位于 `public/images/academy/`；
+8. 重新构建：`bash migration/scripts/03-build.sh`，必须先停服务再构建，1.8 GB 机器建议 `NODE_OPTIONS=--max-old-space-size=700`；
+9. 增删路由或改动 `public/` 其他目录的文件，必须重新构建才会生效；
+10. 后台 `dist/` 重建后，须重跑 `migration/scripts/08`、`11`、`12` 号脚本，否则接口前缀、默认发布状态与 CSP 会回退。
 
 ## 管理后台
 
@@ -84,6 +112,14 @@ PORT=8099 ADMIN_TOKEN=xxx node server.js
 2. 公安联网备案：`贵公网安备520522022522645号`，链接 `https://www.beian.gov.cn/portal/registerSystemInfo?recordcode=520522022522645`，配警徽图标 `public/images/gongan-beian.png`（图标内嵌于静态页，双击本地文件亦可显示）。
 
 备案部署脚本见 `migration/scripts/14-gongan-beian.sh` 与 `15-admin-beian.sh`。
+
+<img src=".github/assets/divider.svg" alt="" width="100%">
+
+<div align="center">
+
+本站持续更新中 · 最后同步 2026-12-10
+
+</div>
 
 ## License
 
