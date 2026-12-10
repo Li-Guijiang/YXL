@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   DndContext,
   closestCenter,
@@ -18,7 +18,7 @@ import {
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen, Search, Heart, Shuffle, ChevronDown, Sparkles } from "lucide-react";
 import { getBookshelf } from "@/app/api/novel/novel-api";
 import { Book, proxyCover, encodeBookUrl } from "./_lib/utils";
 import LoadingTips from "./_lib/LoadingTips";
@@ -28,13 +28,16 @@ const CACHE_TTL = 60_000;
 
 // 阅读服务未启动时展示的本地精选，保证页面始终有可读内容
 const FEATURED_BOOKS = [
-  { title: "星尘与旧信", author: "写给夜晚", chapters: 128, tag: "治愈", gradient: "from-violet-500 to-indigo-600", quote: "把没说出口的话寄给星星，总有一天会有人签收。" },
-  { title: "海边的第七封信", author: "潮汐编辑部", chapters: 96, tag: "散文", gradient: "from-sky-500 to-cyan-600", quote: "海浪一遍遍退回岸边，是为了把故事讲得更慢一些。" },
-  { title: "山野来信", author: "林间邮差", chapters: 64, tag: "旅行", gradient: "from-emerald-500 to-teal-600", quote: "走过的路会变成草地，留在心里的是风。" },
-  { title: "凌晨三点的台灯", author: "未署名", chapters: 42, tag: "随笔", gradient: "from-amber-500 to-orange-600", quote: "所有安静的坚持，都会在某个清晨给出回音。" },
-  { title: "给未来自己的备忘录", author: "时差信箱", chapters: 88, tag: "成长", gradient: "from-rose-500 to-pink-600", quote: "别急着成为大人，先认真做完眼前这件小事。" },
-  { title: "代码与玫瑰", author: "凌晨提交者", chapters: 156, tag: "故事", gradient: "from-fuchsia-500 to-purple-600", quote: "逻辑负责抵达，浪漫负责让抵达变得值得。" },
+  { title: "星尘与旧信", author: "写给夜晚", chapters: 128, tag: "治愈", gradient: "from-violet-500 to-indigo-600", quote: "把没说出口的话寄给星星，总有一天会有人签收。", detail: "一封封没有收件地址信，被夜晚的风送到不同人的窗前。读完你会发现，那些没说出口的温柔，其实一直都在。" },
+  { title: "海边的第七封信", author: "潮汐编辑部", chapters: 96, tag: "散文", gradient: "from-sky-500 to-cyan-600", quote: "海浪一遍遍退回岸边，是为了把故事讲得更慢一些。", detail: "在海边小城住下的第七天，作者开始给潮水写信。每一篇都很短，却刚好够在发呆的时候读完。" },
+  { title: "山野来信", author: "林间邮差", chapters: 64, tag: "旅行", gradient: "from-emerald-500 to-teal-600", quote: "走过的路会变成草地，留在心里的是风。", detail: "沿着山脊走，把遇见的云、溪流和陌生人的一句话都记进信里。适合想在周末出走的人。" },
+  { title: "凌晨三点的台灯", author: "未署名", chapters: 42, tag: "随笔", gradient: "from-amber-500 to-orange-600", quote: "所有安静的坚持，都会在某个清晨给出回音。", detail: "写给所有还在熬夜的人：那些没人看见的认真，最终都会变成你自己的光。" },
+  { title: "给未来自己的备忘录", author: "时差信箱", chapters: 88, tag: "成长", gradient: "from-rose-500 to-pink-600", quote: "别急着成为大人，先认真做完眼前这件小事。", detail: "把当下的犹豫、期待和小小骄傲都存起来，等某天回头看，会惊讶于自己走了多远。" },
+  { title: "代码与玫瑰", author: "凌晨提交者", chapters: 156, tag: "故事", gradient: "from-fuchsia-500 to-purple-600", quote: "逻辑负责抵达，浪漫负责让抵达变得值得。", detail: "一个关于毕业、组队和第一次上线的故事。变量会重命名，但一起熬过的夜不会。" },
 ];
+
+const FEATURED_TAGS = ["全部", ...Array.from(new Set(FEATURED_BOOKS.map((b) => b.tag)))];
+
 
 function SortableBookCard({
   book,
@@ -107,6 +110,14 @@ export default function NovelPage() {
   const [error, setError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchFilter, setSearchFilter] = useState<"all" | "title" | "author">("title");
+  const [featuredTag, setFeaturedTag] = useState("全部");
+  const [featuredOrder, setFeaturedOrder] = useState(FEATURED_BOOKS.map((_, i) => i));
+  const [activeBook, setActiveBook] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try { return JSON.parse(localStorage.getItem("yxl_featured_favorites") || "[]"); }
+    catch { return []; }
+  });
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -172,6 +183,30 @@ export default function NovelPage() {
     router.push(`/novel/search?q=${encodeURIComponent(searchQuery.trim())}&filter=${searchFilter}`);
   };
 
+  const toggleFavorite = (title: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(title) ? prev.filter((t) => t !== title) : [...prev, title];
+      localStorage.setItem("yxl_featured_favorites", JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const shuffleFeatured = () => {
+    setFeaturedOrder((prev) => {
+      const next = [...prev];
+      for (let i = next.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [next[i], next[j]] = [next[j], next[i]];
+      }
+      return next;
+    });
+    setActiveBook(null);
+  };
+
+  const featuredVisible = featuredOrder
+    .map((i) => FEATURED_BOOKS[i])
+    .filter((b) => featuredTag === "全部" || b.tag === featuredTag);
+
   return (
     <div className="mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-12" style={{ maxWidth: "56rem" }}>
       {loading && <LoadingTips />}
@@ -200,48 +235,122 @@ export default function NovelPage() {
             </p>
           </div>
 
-          <div className="flex items-center justify-between mb-4 px-1">
-            <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">今日精选 · 6 本</h3>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-800/60 border border-white/50 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
-            >
-              重新连接服务
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4 px-1">
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">今日精选 · {featuredVisible.length} 本</h3>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500">{favorites.length} 已收藏</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={shuffleFeatured}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-800/60 border border-white/50 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+              >
+                <Shuffle className="w-3.5 h-3.5" /> 换一批
+              </motion.button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="px-3 py-1.5 rounded-full bg-white/50 dark:bg-slate-800/60 border border-white/50 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+              >
+                重新连接服务
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {FEATURED_BOOKS.map((book, i) => (
-              <motion.div
-                key={book.title}
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: i * 0.06 }}
-                className="group rounded-2xl bg-white/45 dark:bg-slate-800/45 backdrop-blur-md border border-white/40 dark:border-white/10 p-4 hover:scale-[1.02] hover:shadow-xl transition-all"
+          <motion.div layout className="flex flex-wrap justify-center gap-2 mb-6">
+            {FEATURED_TAGS.map((tag) => (
+              <motion.button
+                layout
+                key={tag}
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                onClick={() => setFeaturedTag(tag)}
+                className={`px-3 py-1 rounded-full text-[11px] transition-colors ${
+                  featuredTag === tag
+                    ? "bg-sky-500 text-white shadow-md shadow-sky-500/20"
+                    : "bg-white/40 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 hover:text-sky-600"
+                }`}
               >
-                <div className="flex gap-3">
-                  <div className={`w-16 h-24 rounded-lg bg-gradient-to-br ${book.gradient} shadow-md flex items-center justify-center p-2 flex-shrink-0`}>
-                    <span className="text-white text-[11px] font-bold text-center leading-tight line-clamp-4">{book.title}</span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{book.title}</h4>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 flex-shrink-0">{book.tag}</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{book.author}</p>
-                    <p className="text-[11px] text-sky-500 mt-1">共 {book.chapters} 章</p>
-                    <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 mt-2 line-clamp-3">
-                      “{book.quote}”
-                    </p>
-                  </div>
-                </div>
-              </motion.div>
+                {tag}
+              </motion.button>
             ))}
-          </div>
+          </motion.div>
+
+          <motion.div layout className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <AnimatePresence mode="popLayout">
+              {featuredVisible.map((book, i) => {
+                const faved = favorites.includes(book.title);
+                const opened = activeBook === book.title;
+                return (
+                  <motion.div
+                    layout
+                    key={book.title}
+                    initial={{ opacity: 0, y: 16, rotate: -2 }}
+                    animate={{ opacity: 1, y: 0, rotate: 0 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    transition={{ duration: 0.35, delay: i * 0.04 }}
+                    whileHover={{ y: -4 }}
+                    onClick={() => setActiveBook(opened ? null : book.title)}
+                    className="group rounded-2xl bg-white/45 dark:bg-slate-800/45 backdrop-blur-md border border-white/40 dark:border-white/10 p-4 hover:shadow-xl transition-shadow cursor-pointer"
+                  >
+                    <div className="flex gap-3">
+                      <motion.div
+                        whileHover={{ rotate: -4, scale: 1.06 }}
+                        className={`w-16 h-24 rounded-lg bg-gradient-to-br ${book.gradient} shadow-md flex items-center justify-center p-2 flex-shrink-0`}
+                      >
+                        <span className="text-white text-[11px] font-bold text-center leading-tight line-clamp-4">{book.title}</span>
+                      </motion.div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{book.title}</h4>
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 flex-shrink-0">{book.tag}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">{book.author}</p>
+                        <p className="text-[11px] text-sky-500 mt-1">共 {book.chapters} 章</p>
+                        <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 mt-2 line-clamp-3">“{book.quote}”</p>
+                        <div className="mt-2 flex items-center gap-2">
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 1.4 }}
+                            onClick={(e) => { e.stopPropagation(); toggleFavorite(book.title); }}
+                            className="inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400 hover:text-rose-500"
+                          >
+                            <Heart className={`w-3.5 h-3.5 ${faved ? "fill-rose-500 text-rose-500" : ""}`} />
+                            {faved ? "已收藏" : "收藏"}
+                          </motion.button>
+                          <motion.span animate={{ rotate: opened ? 180 : 0 }} className="ml-auto text-slate-400">
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </motion.span>
+                        </div>
+                      </div>
+                    </div>
+                    <AnimatePresence initial={false}>
+                      {opened && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          className="overflow-hidden"
+                        >
+                          <div className="mt-3 pt-3 border-t border-slate-300/30 dark:border-white/10">
+                            <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{book.detail}</p>
+                            <p className="mt-2 flex items-center gap-1 text-[10px] text-sky-500">
+                              <Sparkles className="w-3 h-3" /> 再次点击卡片可收起
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </motion.div>
 
           <p className="text-center text-[11px] text-slate-400 mt-6">
-            以上是离线精选示例，不代表真实阅读进度 · 连接恢复后此处会替换为你的书架
+            点击卡片展开简介 · 收藏状态保存在本设备 · 换一批会重新排列 · 服务恢复后此处替换为真实书架
           </p>
         </motion.div>
       )}
