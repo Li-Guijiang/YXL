@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="140" viewBox="0 0 900 140" role="img" aria-label="提交时间线动画">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.5" stop-color="#121a33"/>
+      <stop offset="1" stop-color="#0b1020"/>
+    </linearGradient>
+    <linearGradient id="track" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#38bdf8"/>
+      <stop offset="0.5" stop-color="#818cf8"/>
+      <stop offset="0.75" stop-color="#c084fc"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="round"><rect width="900" height="140" rx="16"/></clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <rect width="900" height="140" fill="url(#bg)"/>
+
+    <g opacity="0.18" stroke="#64748b" stroke-width="1">
+      <path d="M0 35H900M0 70H900M0 105H900"/>
+      <path d="M100 0V140M220 0V140M340 0V140M460 0V140M580 0V140M700 0V140M820 0V140"/>
+    </g>
+
+    <text x="28" y="32" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="12" letter-spacing="1.5">COMMIT TIMELINE</text>
+    <text x="28" y="56" fill="#e2e8f0" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700">每一次提交，都是一小步</text>
+
+    <path d="M70 100 H830" stroke="url(#track)" stroke-width="3" stroke-linecap="round" filter="url(#glow)"/>
+    <path d="M70 100 H830" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="6 14">
+      <animate attributeName="stroke-dashoffset" from="0" to="-40" dur="1.6s" repeatCount="indefinite"/>
+    </path>
+
+    <g fill="#0b1020" stroke="#38bdf8" stroke-width="3">
+      <circle cx="110" cy="100" r="7"/>
+      <circle cx="250" cy="100" r="7"/>
+      <circle cx="390" cy="100" r="7"/>
+      <circle cx="530" cy="100" r="7"/>
+      <circle cx="670" cy="100" r="7"/>
+      <circle cx="810" cy="100" r="7"/>
+    </g>
+    <g fill="#818cf8" opacity="0.9">
+      <circle cx="110" cy="100" r="3"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" repeatCount="indefinite"/></circle>
+      <circle cx="250" cy="100" r="3"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" begin="0.3s" repeatCount="indefinite"/></circle>
+      <circle cx="390" cy="100" r="3"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" begin="0.6s" repeatCount="indefinite"/></circle>
+      <circle cx="530" cy="100" r="3"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" begin="0.9s" repeatCount="indefinite"/></circle>
+      <circle cx="670" cy="100" r="3"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" begin="1.2s" repeatCount="indefinite"/></circle>
+      <circle cx="810" cy="100" r="3"><animate attributeName="opacity" values="0.4;1;0.4" dur="2s" begin="1.5s" repeatCount="indefinite"/></circle>
+    </g>
+
+    <circle r="5" fill="url(#shine)" filter="url(#glow)">
+      <animateMotion path="M70 100 H830" dur="4.5s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="3" fill="#c084fc" filter="url(#glow)">
+      <animateMotion path="M70 100 H830" dur="4.5s" begin="2.2s" repeatCount="indefinite"/>
+    </circle>
+
+    <text x="810" y="76" text-anchor="end" fill="#64748b" font-family="Segoe UI, Arial, sans-serif" font-size="11">main · always moving →</text>
+  </g>
+</svg>
