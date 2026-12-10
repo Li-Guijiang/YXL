@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="YXL 专属站点横幅">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0a1024"/>
+      <stop offset="45%" stop-color="#111a3a"/>
+      <stop offset="100%" stop-color="#1b1233"/>
+    </linearGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="35%" stop-color="#a5b4fc"/>
+      <stop offset="70%" stop-color="#f0abfc"/>
+      <stop offset="100%" stop-color="#7dd3fc"/>
+      <animate attributeName="x1" values="0;1;0" dur="8s" repeatCount="indefinite"/>
+      <animate attributeName="x2" values="1;2;1" dur="8s" repeatCount="indefinite"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#818cf8" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#e879f9" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#94a3b8" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="300" fill="url(#bg)"/>
+  <rect width="1200" height="300" fill="url(#grid)"/>
+
+  <ellipse cx="930" cy="150" rx="300" ry="180" fill="url(#glow)">
+    <animate attributeName="rx" values="280;320;280" dur="6s" repeatCount="indefinite"/>
+    <animate attributeName="ry" values="170;195;170" dur="6s" repeatCount="indefinite"/>
+  </ellipse>
+
+  <g transform="translate(940 150)" fill="none" stroke-linecap="round">
+    <circle r="58" stroke="#818cf8" stroke-opacity="0.22" stroke-width="1.5"/>
+    <circle r="82" stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="6 10">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="22s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="108" stroke="#e879f9" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="2 12">
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="32s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="58" stroke="#a5b4fc" stroke-width="2.5" stroke-dasharray="34 330" transform="rotate(-90)">
+      <animateTransform attributeName="transform" type="rotate" from="-90" to="270" dur="5s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="82" stroke="#7dd3fc" stroke-width="2" stroke-dasharray="18 500" transform="rotate(120)">
+      <animateTransform attributeName="transform" type="rotate" from="120" to="480" dur="7s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="58" cy="0" r="4" fill="#a5b4fc" filter="url(#soft)">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="5s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="0" cy="0" r="5" fill="#e0e7ff">
+      <animate attributeName="opacity" values="0.6;1;0.6" dur="2.4s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <g stroke="url(#line)" fill="none" stroke-width="1.5">
+    <path d="M0 232 C 220 232, 320 232, 520 232 S 860 232, 1200 232">
+      <animate attributeName="stroke-dasharray" values="0 1400; 260 1400; 0 1400" dur="6s" repeatCount="indefinite"/>
+    </path>
+    <path d="M0 84 C 260 84, 360 84, 600 84 S 940 84, 1200 84" stroke-opacity="0.5">
+      <animate attributeName="stroke-dasharray" values="180 1400; 0 1400; 180 1400" dur="8s" repeatCount="indefinite"/>
+    </path>
+  </g>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="72" y="112" font-size="20" letter-spacing="7" fill="#67e8f9" opacity="0.85">PERSONAL  ·  SITE  ·  ARCHIVE</text>
+    <text x="68" y="196" font-size="82" font-weight="800" letter-spacing="4" fill="url(#title)">YXL 专属站点</text>
+    <text x="72" y="240" font-size="21" fill="#cbd5e1" opacity="0.9">liguijiang.com/yxl  ·  记录、场景与代码</text>
+  </g>
+
+  <g transform="translate(72 268)" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12">
+    <rect x="0" y="-15" width="70" height="22" rx="11" fill="#38bdf8" fill-opacity="0.12" stroke="#38bdf8" stroke-opacity="0.45"/>
+    <text x="35" y="0" fill="#7dd3fc" text-anchor="middle">Next.js</text>
+    <rect x="80" y="-15" width="70" height="22" rx="11" fill="#818cf8" fill-opacity="0.12" stroke="#818cf8" stroke-opacity="0.45"/>
+    <text x="115" y="0" fill="#a5b4fc" text-anchor="middle">FastAPI</text>
+    <rect x="160" y="-15" width="64" height="22" rx="11" fill="#e879f9" fill-opacity="0.12" stroke="#e879f9" stroke-opacity="0.45"/>
+    <text x="192" y="0" fill="#f0abfc" text-anchor="middle">MySQL</text>
+    <rect x="234" y="-15" width="60" height="22" rx="11" fill="#34d399" fill-opacity="0.12" stroke="#34d399" stroke-opacity="0.45"/>
+    <text x="264" y="0" fill="#6ee7b7" text-anchor="middle">Nginx</text>
+    <rect x="304" y="-15" width="62" height="22" rx="11" fill="#fbbf24" fill-opacity="0.12" stroke="#fbbf24" stroke-opacity="0.45"/>
+    <text x="335" y="0" fill="#fcd34d" text-anchor="middle">Vue</text>
+  </g>
+
+  <g fill="#a5b4fc">
+    <circle cx="1120" cy="42" r="2">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="1152" cy="66" r="1.5">
+      <animate attributeName="opacity" values="1;0.1;1" dur="4s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="1088" cy="74" r="1.5">
+      <animate attributeName="opacity" values="0.1;1;0.1" dur="5s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+</svg>
