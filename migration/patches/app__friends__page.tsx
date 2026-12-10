@@ -6,6 +6,18 @@ import { Users, ExternalLink, X } from "lucide-react";
 import { getFriendLinks, type FriendLinkItem } from "@/app/api";
 import MessageBottle from "@/components/icons/MessageBottle";
 
+// 友链尚未收集时，用精选站点填充漂流瓶
+const FEATURED_FRIENDS: FriendLinkItem[] = [
+  { id: 901, name: "GitHub", url: "https://github.com", avatar: "", description: "代码与开源的小宇宙，很多灵感从这里出发。", sort: 1, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 902, name: "MDN", url: "https://developer.mozilla.org/zh-CN/", avatar: "", description: "遇到前端问题时的第一站，文档永远写得很认真。", sort: 2, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 903, name: "哔哩哔哩", url: "https://www.bilibili.com", avatar: "", description: "学习、发呆、找灵感，弹幕里藏着另一种热闹。", sort: 3, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 904, name: "少数派", url: "https://sspai.com", avatar: "", description: "关于效率工具和生活方式的一百种认真尝试。", sort: 4, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 905, name: "豆瓣", url: "https://www.douban.com", avatar: "", description: "书影音记录，也记录一些慢慢沉淀的想法。", sort: 5, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 906, name: "腾讯文档", url: "https://docs.qq.com", avatar: "", description: "一起写东西的地方，协作也可以很安静。", sort: 6, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 907, name: "Canva", url: "https://www.canva.cn", avatar: "", description: "把脑子里模糊的画面，快速变成一张海报。", sort: 7, is_approved: true, created_at: "2026-12-10T00:00:00" },
+  { id: 908, name: "WorkBuddy", url: "https://www.workbuddy.cn", avatar: "", description: "写代码、查资料、整理想法的随身搭子。", sort: 8, is_approved: true, created_at: "2026-12-10T00:00:00" },
+];
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -37,6 +49,7 @@ function randomScatter(count: number) {
 export default function FriendsPage() {
   const [friends, setFriends] = useState<FriendLinkItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isFeatured, setIsFeatured] = useState(false);
   const [active, setActive] = useState<FriendLinkItem | null>(null);
   const [isMobile, setIsMobile] = useState(false);
 
@@ -49,8 +62,14 @@ export default function FriendsPage() {
 
   useEffect(() => {
     getFriendLinks()
-      .then(setFriends)
-      .catch(() => {})
+      .then((list) => {
+        setIsFeatured(!list?.length);
+        setFriends(list?.length ? list : FEATURED_FRIENDS);
+      })
+      .catch(() => {
+        setIsFeatured(true);
+        setFriends(FEATURED_FRIENDS);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -92,7 +111,11 @@ export default function FriendsPage() {
           <h1 className="text-xl md:text-3xl font-bold text-slate-800 dark:text-slate-100">友链</h1>
         </div>
         <p className="text-sm md:text-base text-slate-500 dark:text-slate-400 ml-7 md:ml-10">
-          {loading ? "漂流瓶 · 每一封信笺都来自远方的朋友" : friends.length ? `漂流瓶 · 来自远方的 ${friends.length} 个朋友` : "漂流瓶 · 暂无友链"}
+          {loading
+            ? "漂流瓶 · 每一封信笺都来自远方的朋友"
+            : isFeatured
+              ? `漂流瓶 · ${friends.length} 个精选站点，先在这里陪你`
+              : `漂流瓶 · 来自远方的 ${friends.length} 个朋友`}
         </p>
       </div>
 
@@ -152,7 +175,7 @@ export default function FriendsPage() {
 
       {/* 提示 - 始终渲染 */}
       <p className="text-center text-[10px] md:text-xs text-slate-400 mt-4 md:mt-6">
-        点击漂流瓶查看朋友详情 · 欢迎交换友链
+        点击漂流瓶查看站点详情 · {isFeatured ? "这里先放精选站点，欢迎交换友链" : "欢迎交换友链"}
       </p>
 
       {/* 详情弹窗 */}
