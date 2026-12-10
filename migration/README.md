@@ -434,3 +434,31 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 - `migration/scripts/25-build-with-fallback.sh`：带备份/重试/回滚的构建脚本。
 - `migration/scripts/26-cdp-netcap.py`：CDP 页面抓包与截图工具。
 - `migration/scripts/27-final-check.sh`：全路由与响应头验收脚本。
+
+## 13. 留言图片与粘贴发送（2026-12-10）
+
+### 13.1 功能范围
+
+1. 留言输入框支持点击图片按钮选择文件，也支持在输入框内直接 `Ctrl+V` / `Cmd+V` 粘贴剪贴板截图。
+2. 单次最多 8 张，上传后先显示缩略图预览，可逐张移除；文字与图片允许二选一，均非空时一起发送。
+3. 留言流中展示缩略图，点击可打开大图层；回复同样支持图片。
+
+### 13.2 后端变更
+
+1. `message` 表新增 `images VARCHAR(2000) NOT NULL DEFAULT ''`，以 JSON 字符串保存图片地址列表。MySQL 版本不允许 `TEXT` 列带默认值，故采用 `VARCHAR(2000)`。
+2. `MessageCreate` / `MessageOut` 增加 `images: list[str]`；`message_service` 对地址做白名单校验，仅接受 `/yxl/uploads/...` 与 `https://...`，最多 6 张。
+3. 新增公开接口 `POST /api/upload/message-image`：限制 8 MB，接受 JPG/PNG/WEBP/GIF，剥离 EXIF，等比缩放至最长边 1600 px，统一输出 WEBP，返回 `/yxl/uploads/msg_<uuid>.webp`。
+4. 既有设备归属与删除权限不变；图片留言仍只能由本设备或管理员删除。
+
+### 13.3 数据库迁移
+
+1. 在后端目录执行 `python3 /tmp/migrate_message_images.py`（对应仓库 `migration/scripts/28-message-images.py`）。
+2. 脚本从 `.env` 的 `DATABASE_URL` 读取连接信息，通过 `MYSQL_PWD` 传递口令，先检查列是否存在，再执行 `ALTER TABLE`。
+3. 迁移完成后需重启 `yxl-backend`。
+
+### 13.4 部署与验收
+
+1. 前端仍采用本地构建后压缩上传的方式：本地 `npm run build`，将 `.next` 打成约 11 MB 的 tarball，SFTP 上传后在服务器解压，重启 `yxl-frontend`。
+2. 本地构建需临时移除 `Noto_Serif_SC` 的 Google 字体请求（国内网络不可达），构建后立即恢复源码；线上衬线文字回退为系统字体。
+3. 通过 DevTools 协议真实派发 `ClipboardEvent` 与 `input[type=file]` 的 `change` 事件，两条路径均完成上传、预览、发送与图片展示；测试数据与测试图片已清理。
+4. 关键文件：`migration/patches/api-messages.ts`、`migration/patches/messages-page.tsx`、`migration/patches/app__api__upload.py`、`migration/patches/app__models__message.py`、`migration/patches/app__schemas__comment.py`、`migration/patches/app__services__message_service.py`。
