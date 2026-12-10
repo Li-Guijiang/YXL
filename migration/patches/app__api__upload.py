@@ -117,3 +117,50 @@ async def upload_avatar(file: UploadFile = File(...)):
         url = f"/yxl/uploads/{filename}"
 
     return {"url": url}
+
+
+# ---- 公开留言图片上传 ----
+# 留言配图使用，不需要管理员登录。限制 8MB，等比缩放到最长边 1600px，
+# 统一转 WEBP 并剥离 EXIF，避免原图方向异常与超大文件占用。
+
+MESSAGE_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif"}
+MESSAGE_IMAGE_MAX_SIZE = 8 * 1024 * 1024
+MESSAGE_IMAGE_MAX_SIDE = 1600
+
+
+@router.post("/message-image")
+async def upload_message_image(file: UploadFile = File(...)):
+    if file.content_type not in MESSAGE_IMAGE_TYPES:
+        raise HTTPException(400, "留言图片仅支持 JPG、PNG、WEBP、GIF 格式")
+
+    content = await file.read(MESSAGE_IMAGE_MAX_SIZE + 1)
+    if len(content) > MESSAGE_IMAGE_MAX_SIZE:
+        raise HTTPException(400, "留言图片大小不能超过 8MB")
+
+    try:
+        img = Image.open(BytesIO(content))
+        img = ImageOps.exif_transpose(img).convert("RGB")
+    except Exception:
+        raise HTTPException(400, "无法识别图片内容")
+
+    w, h = img.size
+    longest = max(w, h)
+    if longest > MESSAGE_IMAGE_MAX_SIDE:
+        ratio = MESSAGE_IMAGE_MAX_SIDE / longest
+        img = img.resize((max(1, round(w * ratio)), max(1, round(h * ratio))))
+
+    filename = f"msg_{uuid.uuid4().hex}.webp"
+    out = BytesIO()
+    img.save(out, format="WEBP", quality=82, method=5)
+    data = out.getvalue()
+
+    if _oss_configured():
+        oss_key = f"{OSS_PREFIX}{filename}"
+        _get_bucket().put_object(oss_key, data)
+        url = f"{OSS_CUSTOM_DOMAIN}/{oss_key}"
+    else:
+        UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+        (UPLOADS_DIR / filename).write_bytes(data)
+        url = f"/yxl/uploads/{filename}"
+
+    return {"url": url}

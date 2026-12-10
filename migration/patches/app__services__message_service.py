@@ -1,8 +1,32 @@
+import json
+
 from sqlmodel import Session, select
 from fastapi import HTTPException
 
 from app.models import Message, GitHubUser
 from app.schemas import MessageCreate
+
+
+def _parse_images(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    try:
+        value = json.loads(raw)
+        return [u for u in value if isinstance(u, str)][:6] if isinstance(value, list) else []
+    except Exception:
+        return []
+
+
+def _normalize_images(images: list[str] | None) -> list[str]:
+    result: list[str] = []
+    for item in (images or [])[:6]:
+        url = str(item).strip()
+        if len(url) > 500:
+            continue
+        if url.startswith("/yxl/uploads/") or url.startswith("https://"):
+            if url not in result:
+                result.append(url)
+    return result
 
 
 def get_messages(
@@ -43,8 +67,9 @@ def create_message(
 ) -> dict:
     """创建留言：已登录用户沿用 GitHub 身份，游客使用自填昵称"""
     content = (data.content or "").strip()
-    if not content:
-        raise HTTPException(400, "留言内容不能为空")
+    images = _normalize_images(data.images)
+    if not content and not images:
+        raise HTTPException(400, "留言内容或图片不能同时为空")
     if len(content) > 500:
         raise HTTPException(400, "留言内容过长")
     nickname = (data.nickname or "").strip()[:20]
@@ -67,6 +92,7 @@ def create_message(
         avatar=avatar,
         owner_token=owner_token,
         ip=ip,
+        images=json.dumps(images, ensure_ascii=False),
     )
     session.add(msg)
     session.commit()
@@ -134,6 +160,7 @@ def _message_to_dict(session: Session, msg: Message, viewer_token: str = "") -> 
         "nickname": msg.nickname or (gh_user.login if gh_user else "访客"),
         "avatar": msg.avatar or (gh_user.avatar if gh_user else ""),
         "is_owner": bool(viewer_token and msg.owner_token == viewer_token),
+        "images": _parse_images(getattr(msg, "images", "")),
         "ip": msg.ip,
         "status": msg.status,
         "likes": msg.likes,

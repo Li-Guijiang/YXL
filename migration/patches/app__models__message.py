@@ -14,6 +14,8 @@ class Message(SQLModel, table=True):
     nickname: str = Field(default="", max_length=50)
     avatar: str = Field(default="", max_length=500)
     owner_token: str = Field(default="", max_length=64, index=True)
+    # 留言图片地址列表，以 JSON 字符串存储；上传接口只返回 /yxl/uploads/... 或已配置的对象存储地址
+    images: str = Field(default="", max_length=2000)
     ip: str = Field(default="", max_length=45)
     status: str = Field(default="approved", max_length=20, index=True)
     likes: int = Field(default=0)

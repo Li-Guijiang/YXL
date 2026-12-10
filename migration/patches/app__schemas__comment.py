@@ -38,6 +38,7 @@ class MessageCreate(BaseModel):
     nickname: str = ''
     avatar: str = ''
     owner_token: str = ''
+    images: list[str] = []
 
 
 class MessageOut(BaseModel):
@@ -52,6 +53,7 @@ class MessageOut(BaseModel):
     likes: int
     created_at: datetime
     is_owner: bool = False
+    images: list[str] = []
     github_user: GitHubUserOut | None = None
     replies: list["MessageOut"] = []
 
