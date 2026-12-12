@@ -12,6 +12,21 @@ const RELOAD_KEY = "yxl_auto_reload_at";
  */
 export default function CacheHealer() {
   useEffect(() => {
+    // 主站历史 Service Worker（scope=/）曾把 /yxl 的接口与静态资源也缓存，
+    // 这里主动注销并清空 Cache Storage，避免再被旧数据污染。
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister().catch(() => false))))
+        .catch(() => undefined);
+    }
+    if (typeof window !== "undefined" && "caches" in window) {
+      window.caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => window.caches.delete(key).catch(() => false))))
+        .catch(() => undefined);
+    }
+
     const reloadOnce = () => {
       try {
         const last = Number(sessionStorage.getItem(RELOAD_KEY) || 0);

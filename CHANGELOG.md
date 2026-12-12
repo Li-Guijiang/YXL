@@ -2,6 +2,23 @@
 
 本文件记录 YXL 专属站点的迭代过程。版本号按 `主.次.修订` 递增，日期为北京时间。
 
+## [1.9.1] - 2026-12-12
+
+### 修复（重要）
+
+- 找到「反复看到旧数据」的真凶：主站遗留 Service Worker（`/sw.js`，scope=`/`）把 `/yxl/api/*` 响应也缓存，
+  导致照片墙界面是新版、数据却是几天前的。已把 `/sw.js` 替换为缓存自毁脚本（清空 Cache Storage、
+  注销自身、让所有窗口自动带 `_cache_reset` 重新导航），并停止主站重新注册该 SW。
+- `CacheHealer` 增加主动注销 Service Worker 与清空 Cache Storage；所有 GET API 追加 `_t` 时间戳，
+  即使缓存残留也不会再命中旧响应。
+- Nginx 对 `/sw.js` 下发 `no-cache, no-store` 与 `Clear-Site-Data: "cache"`。
+
+### 验证
+
+- 模拟旧 SW 缓存后刷新：SW 自动注销、缓存清空、页面自动刷新为最新数据；
+- 全新浏览器：`sw.js` 为自毁版，SW 注册数 0、Cache Storage 为空，照片墙 API 请求均带 `_t`。
+- BUILD_ID `R6xyzNgo-7Q2R1pfsy-PP`。
+
 ## [1.9.0] - 2026-12-12
 
 ### 重构

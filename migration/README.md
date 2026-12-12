@@ -618,3 +618,49 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 - `migration/scripts/`：`29-gen-photo-thumbs.py`、`30-deploy-frontend.sh`、`31-photo-e2e.py`、
   `32-build-frontend.ps1`、`33-cleanup-orphan-files.py`
 - `migration/nginx/liguijiang.com.yxl.conf`
+
+
+---
+
+## 十四、反复看到旧数据的真凶：主站 Service Worker（scope=/）
+
+### 14.1 现象
+
+照片墙 2.0 上线后，用户仍反复看到「她的日常 9 张」等两天前的数据；服务器 API 与全新浏览器均为最新。
+访问日志中出现两个决定性线索：
+
+1. 用户浏览器持续请求 `/sw.js`（304）；
+2. 用户浏览器请求 `/yxl/_next/yxl/_next/static/chunks/*`（双前缀、404）等旧构建资源。
+
+主站 `Dream AI offline shell` 的 Service Worker（`/sw.js`，注册于主站 `assets/js/app.js`，scope=`/`）在
+`fetch` 里只豁免了 `/api/`，却把 `/yxl/api/albums` 等子站接口当普通 GET 资源 **cache-first + cache.put**。
+用户几天前访问时把旧的 `/yxl/api/albums` 响应写进了 SW 缓存，之后所有照片墙页面都拿到旧 JSON：
+界面是新版、数据是旧的；新建/上传写库成功，但列表读取仍命中旧缓存，于是表现为「怎么都没有」。
+
+### 14.2 修复（三层）
+
+1. **SW 自毁脚本**：`/www/wwwroot/liguijiang.com/web/sw.js` 替换为 kill-switch 版本——
+   `install` 时 `skipWaiting`；`activate` 时清空所有 Cache Storage → `clients.claim` → 给所有窗口
+   带上 `_cache_reset` 参数重新导航 → `self.registration.unregister()`；`fetch` 不再拦截任何请求。
+   Nginx 对 `location = /sw.js` 下发 `Cache-Control: no-cache, no-store` 与 `Clear-Site-Data: "cache"`。
+2. **主站停止注册**：主站 `assets/js/app.js` 中的 `navigator.serviceWorker.register("/sw.js")` 改为 no-op，
+   避免再次注册污染 `/yxl`。
+3. **前端双重保险**：
+   - `CacheHealer` 每次加载主动 `getRegistrations().unregister()` 并清空 Cache Storage；
+   - `app/api/client.ts` 所有 GET 接口追加 `_t=<时间戳>`，即使 SW/代理残留旧缓存也无法命中；
+   - 页面 HTML 继续 `no-store`，静态 chunk 与 uploads 继续 immutable。
+
+### 14.3 验证（复现→修复）
+
+`36-verify-sw-killswitch.py` 完整模拟用户环境：临时装回旧 SW → 注册并缓存 `/yxl/api/albums`（复现问题）→
+服务器换回 kill-switch → 刷新页面。结果：旧 SW 注销、Cache Storage 清空、页面自动带参数刷新，
+API 已返回最新相册（连用户刚建的 333 都在），页面渲染最新列表。
+
+另以全新浏览器验证：`/sw.js` 为 kill-switch（无 `dreamai-shell` 字样）、响应头
+`cache-control: no-cache, no-store` + `clear-site-data: "cache"`；照片墙 API 请求均带 `_t=`；
+`navigator.serviceWorker.getRegistrations().length === 0`、`caches.keys().length === 0`。
+
+### 14.4 用户侧操作
+
+有了这一版，用户只需 **普通刷新一次（F5）**：导航请求 network-first 拿到新 HTML，新前端会自己注销 SW、
+清缓存并用 `_t` 请求最新数据；如果个别浏览器仍保留旧页面，`Ctrl+Shift+R` 一次即可。
