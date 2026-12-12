@@ -553,3 +553,11 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 5. 验证：`curl` 检查 `/yxl/photowall` 响应头为 no-store，`/yxl/_next/static/...` 为 immutable；全新浏览器配置打开页面显示「她的日常 12 张」「杨小丽 2 张」。
 6. 用户最新上传的照片 id 79 已落在「她的日常」首位，文件可正常访问（HTTP 200，image/webp，83 KB）。
 7. 本次 BUILD_ID：`bL_0RfvG6kyAcWyrsETh6`。
+
+### 14.11 展开相册后照片空白（1.8.4）
+
+1. 现象：相册封面能显示，展开后的照片网格为灰色空块；等待后仍不出现。
+2. 原因：`PhotoCard` 位于 `AnimatePresence` 的高度展开动画容器内，图片使用 `loading="lazy"`（或 Next Image 的懒加载），在容器初始高度为 0 时被判定为不可见，动画结束后浏览器不再重新触发加载。
+3. 修复：照片卡片改为直接 `<img src={photo.url}>`，设置 `loading="eager"` 与 `decoding="async"`，不再经过 Next 图片优化器，也不依赖懒加载观察器；封面仍使用 Next Image。
+4. 验证：全新浏览器配置打开 `/yxl/photowall?v=20261212m`，展开「她的日常」后 12 张照片立即显示，包含最新上传的照片 id 79；无灰块、无强制刷新。
+5. 本次 BUILD_ID：`f__YYpqldXurJ3cmMKHBY`。
