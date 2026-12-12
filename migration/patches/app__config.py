@@ -1,0 +1,31 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env", override=True)
+
+DATABASE_URL = os.environ["DATABASE_URL"]
+SECRET_KEY = os.environ["SECRET_KEY"]
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_HOURS = 72
+
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:5173,https://boke.hiromu.top").split(",")
+
+# GitHub OAuth
+GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "")
+GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "")
+
+# 阿里云 OSS 配置（可选，未配置时图片上传到本地 /uploads 目录）
+OSS_ACCESS_KEY_ID = os.getenv("OSS_ACCESS_KEY_ID", "")
+OSS_ACCESS_KEY_SECRET = os.getenv("OSS_ACCESS_KEY_SECRET", "")
+OSS_BUCKET_NAME = os.getenv("OSS_BUCKET_NAME", "")
+OSS_ENDPOINT = os.getenv("OSS_ENDPOINT", "")
+OSS_CUSTOM_DOMAIN = os.getenv("OSS_CUSTOM_DOMAIN", "")
+OSS_PREFIX = os.getenv("OSS_PREFIX", "")
+
+# 照片墙管理员：账号固定，密码只保存 bcrypt 哈希，不写入代码与数据库
+PHOTO_ADMIN_USERNAME = os.getenv("PHOTO_ADMIN_USERNAME", "杨小丽")
+PHOTO_ADMIN_PASSWORD_HASH = os.getenv("PHOTO_ADMIN_PASSWORD_HASH", "")
+PHOTO_ADMIN_SESSION_DAYS = int(os.getenv("PHOTO_ADMIN_SESSION_DAYS", "30"))
+PHOTO_ADMIN_SESSION_HOURS = int(os.getenv("PHOTO_ADMIN_SESSION_HOURS", "12"))
