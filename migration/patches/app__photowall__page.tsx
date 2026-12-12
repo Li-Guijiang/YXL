@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Camera, ImagePlus, LogOut, Plus, ShieldCheck } from "lucide-react";
 import AlbumCard from "@/components/photos/AlbumCard";
 import type { Album } from "@/components/photos/AlbumCard";
@@ -85,6 +85,19 @@ export default function PhotoWallPage() {
       .catch(() => setAdmin(null));
   }, [loadAlbums]);
 
+  // 从其他标签页或后台返回时同步一次，避免看到旧相册列表
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") void loadAlbums(true);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [loadAlbums]);
+
   useEffect(() => {
     if (expandedId === null) return;
     const handler = (e: MouseEvent) => {
@@ -138,6 +151,13 @@ export default function PhotoWallPage() {
     setSessionsOpen(false);
     setManageAlbum(null);
     setUploadOpen(false);
+  };
+
+  const focusAlbum = (albumId: number) => {
+    setExpandedId(albumId);
+    window.setTimeout(() => {
+      document.getElementById(`album-${albumId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 320);
   };
 
   const handleDeleteAlbum = async () => {
@@ -241,38 +261,35 @@ export default function PhotoWallPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6 select-none">
           {albums.map((album, albumIndex) => {
             const isExpanded = expandedId === album.id;
-            const isHidden = expandedId !== null && !isExpanded;
             const raw = rawAlbums.find((a) => a.id === album.id) || null;
 
             return (
-              <AnimatePresence key={album.id}>
-                {!isHidden && (
-                  <motion.div
-                    layout
-                    initial={expandedId === null ? { opacity: 0, y: 30 } : false}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.4, delay: expandedId === null ? albumIndex * 0.1 : 0 }}
-                    className={isExpanded ? "sm:col-span-2 lg:col-span-3" : ""}
-                  >
-                    <div ref={isExpanded ? expandedRef : undefined}>
-                      <AlbumCard
-                        album={album}
-                        isExpanded={isExpanded}
-                        onToggle={() => setExpandedId((prev) => (prev === album.id ? null : album.id))}
-                        onPhotoClick={openLightbox}
-                        isAdmin={Boolean(admin)}
-                        onEditAlbum={() => raw && setEditAlbum(raw)}
-                        onUploadPhoto={() => {
-                          if (!raw) return;
-                          setUploadAlbumId(raw.id);
-                          setUploadOpen(true);
-                        }}
-                        onManagePhotos={() => raw && setManageAlbum(raw)}
-                      />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <motion.div
+                layout
+                key={album.id}
+                id={`album-${album.id}`}
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, delay: albumIndex * 0.06 }}
+                className={isExpanded ? "sm:col-span-2 lg:col-span-3" : ""}
+              >
+                <div ref={isExpanded ? expandedRef : undefined}>
+                  <AlbumCard
+                    album={album}
+                    isExpanded={isExpanded}
+                    onToggle={() => setExpandedId((prev) => (prev === album.id ? null : album.id))}
+                    onPhotoClick={openLightbox}
+                    isAdmin={Boolean(admin)}
+                    onEditAlbum={() => raw && setEditAlbum(raw)}
+                    onUploadPhoto={() => {
+                      if (!raw) return;
+                      setUploadAlbumId(raw.id);
+                      setUploadOpen(true);
+                    }}
+                    onManagePhotos={() => raw && setManageAlbum(raw)}
+                  />
+                </div>
+              </motion.div>
             );
           })}
         </div>
@@ -296,7 +313,12 @@ export default function PhotoWallPage() {
         open={createOpen || Boolean(editAlbum)}
         album={editAlbum}
         onClose={() => { setCreateOpen(false); setEditAlbum(null); }}
-        onSaved={async () => { setCreateOpen(false); setEditAlbum(null); await loadAlbums(true); }}
+        onSaved={async (saved) => {
+          setCreateOpen(false);
+          setEditAlbum(null);
+          await loadAlbums(true);
+          focusAlbum(saved.id);
+        }}
         onDelete={editAlbum ? handleDeleteAlbum : undefined}
       />
 
@@ -306,7 +328,12 @@ export default function PhotoWallPage() {
         albums={rawAlbums}
         initialAlbumId={uploadAlbumId}
         onClose={() => setUploadOpen(false)}
-        onDone={async () => { setUploadOpen(false); setExpandedId(uploadAlbumId); await loadAlbums(true); }}
+        onAlbumCreated={() => void loadAlbums(true)}
+        onDone={async (albumId) => {
+          setUploadOpen(false);
+          await loadAlbums(true);
+          focusAlbum(albumId);
+        }}
       />
 
       {/* 管理照片 */}

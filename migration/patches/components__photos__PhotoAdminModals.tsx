@@ -288,14 +288,17 @@ export function PhotoUploadModal({
   initialAlbumId,
   onClose,
   onDone,
+  onAlbumCreated,
 }: {
   open: boolean;
   albums: AlbumItem[];
   initialAlbumId?: number | null;
   onClose: () => void;
-  onDone: () => void;
+  onDone: (albumId: number) => void;
+  onAlbumCreated?: (album: AlbumItem) => void;
 }) {
   const [albumId, setAlbumId] = useState<number | "">("");
+  const albumIdRef = useRef<number | "">("");
   const [localAlbums, setLocalAlbums] = useState<AlbumItem[]>(albums);
   const [pending, setPending] = useState<PendingUpload[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -310,8 +313,10 @@ export function PhotoUploadModal({
 
   useEffect(() => {
     if (!open) return;
+    const initial = initialAlbumId ?? albums[0]?.id ?? "";
     setLocalAlbums(albums);
-    setAlbumId(initialAlbumId ?? albums[0]?.id ?? "");
+    setAlbumId(initial);
+    albumIdRef.current = initial;
     setPending([]);
     setProgress("");
     setError("");
@@ -319,7 +324,9 @@ export function PhotoUploadModal({
     setCreating(false);
     setNewTitle("");
     setCreateError("");
-  }, [open, initialAlbumId, albums]);
+    // 只在打开弹窗时初始化，避免父级刷新把用户刚选中的新相册重置
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const createNewAlbum = async () => {
     if (!newTitle.trim()) {
@@ -332,8 +339,10 @@ export function PhotoUploadModal({
       const created = await createAlbum({ title: newTitle.trim() });
       setLocalAlbums((prev) => [...prev, created]);
       setAlbumId(created.id);
+      albumIdRef.current = created.id;
       setNewTitle("");
       setCreating(false);
+      onAlbumCreated?.(created);
     } catch (err: unknown) {
       setCreateError(err instanceof Error ? err.message : "新建相册失败");
     } finally {
@@ -365,7 +374,8 @@ export function PhotoUploadModal({
   };
 
   const submit = async () => {
-    if (!albumId) {
+    const targetAlbumId = albumIdRef.current;
+    if (!targetAlbumId) {
       setError("请先选择或新建一个相册");
       return;
     }
@@ -381,7 +391,7 @@ export function PhotoUploadModal({
         setProgress(`正在上传 ${i + 1} / ${pending.length}`);
         const uploaded = await uploadAlbumPhoto(item.file);
         await addPhoto({
-          album_id: Number(albumId),
+          album_id: Number(targetAlbumId),
           url: uploaded.url,
           caption: item.caption.trim(),
           orientation: uploaded.orientation,
@@ -389,7 +399,7 @@ export function PhotoUploadModal({
       }
       setProgress("上传完成");
       pending.forEach((p) => URL.revokeObjectURL(p.preview));
-      onDone();
+      onDone(Number(targetAlbumId));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "上传失败");
     } finally {
@@ -413,7 +423,11 @@ export function PhotoUploadModal({
           </div>
           <select
             value={albumId}
-            onChange={(e) => setAlbumId(e.target.value ? Number(e.target.value) : "")}
+            onChange={(e) => {
+              const value = e.target.value ? Number(e.target.value) : "";
+              setAlbumId(value);
+              albumIdRef.current = value;
+            }}
             className="w-full px-4 py-2.5 rounded-xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/70 dark:border-white/10 text-sm text-slate-800 dark:text-white outline-none focus:border-sky-400"
           >
             <option value="">请选择相册</option>
