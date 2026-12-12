@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Camera, ImagePlus, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { Camera, ImagePlus, LogOut, Plus, RefreshCw, ShieldCheck } from "lucide-react";
 import AlbumCard from "@/components/photos/AlbumCard";
 import type { Album } from "@/components/photos/AlbumCard";
 import Lightbox from "@/components/photos/Lightbox";
@@ -43,6 +43,7 @@ export default function PhotoWallPage() {
   const [uploadAlbumId, setUploadAlbumId] = useState<number | null>(null);
   const [manageAlbum, setManageAlbum] = useState<AlbumItem | null>(null);
   const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const loadAlbums = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -92,9 +93,11 @@ export default function PhotoWallPage() {
     };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
+    const timer = window.setInterval(refresh, 30000);
     return () => {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
+      window.clearInterval(timer);
     };
   }, [loadAlbums]);
 
@@ -151,6 +154,15 @@ export default function PhotoWallPage() {
     setSessionsOpen(false);
     setManageAlbum(null);
     setUploadOpen(false);
+  };
+
+  const refreshAlbums = async () => {
+    setRefreshing(true);
+    try {
+      await loadAlbums(true);
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const focusAlbum = (albumId: number) => {
@@ -216,6 +228,15 @@ export default function PhotoWallPage() {
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={refreshAlbums}
+            disabled={refreshing}
+            title="刷新相册"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 border border-white/50 dark:border-white/10 text-xs text-slate-600 dark:text-slate-300 hover:text-sky-600 disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} /> 刷新
+          </button>
           <motion.button
             type="button"
             whileTap={{ scale: 0.95 }}
