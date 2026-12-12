@@ -8,6 +8,7 @@ import {
   ImagePlus,
   Loader2,
   LogOut,
+  Plus,
   ShieldCheck,
   Star,
   Trash2,
@@ -295,21 +296,50 @@ export function PhotoUploadModal({
   onDone: () => void;
 }) {
   const [albumId, setAlbumId] = useState<number | "">("");
+  const [localAlbums, setLocalAlbums] = useState<AlbumItem[]>(albums);
   const [pending, setPending] = useState<PendingUpload[]>([]);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [createSaving, setCreateSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
+    setLocalAlbums(albums);
     setAlbumId(initialAlbumId ?? albums[0]?.id ?? "");
     setPending([]);
     setProgress("");
     setError("");
     setUploading(false);
+    setCreating(false);
+    setNewTitle("");
+    setCreateError("");
   }, [open, initialAlbumId, albums]);
+
+  const createNewAlbum = async () => {
+    if (!newTitle.trim()) {
+      setCreateError("请输入相册名称");
+      return;
+    }
+    setCreateSaving(true);
+    setCreateError("");
+    try {
+      const created = await createAlbum({ title: newTitle.trim() });
+      setLocalAlbums((prev) => [...prev, created]);
+      setAlbumId(created.id);
+      setNewTitle("");
+      setCreating(false);
+    } catch (err: unknown) {
+      setCreateError(err instanceof Error ? err.message : "新建相册失败");
+    } finally {
+      setCreateSaving(false);
+    }
+  };
 
   const addFiles = (files: FileList | File[]) => {
     const images = Array.from(files).filter((f) => f.type.startsWith("image/"));
@@ -371,18 +401,50 @@ export function PhotoUploadModal({
     <ModalShell open={open} onClose={onClose} title="添加照片" subtitle="选择相册、批量上传，并为每张照片填写说明" wide>
       <div className="space-y-4">
         <div>
-          <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">上传到相册</label>
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">上传到相册</label>
+            <button
+              type="button"
+              onClick={() => { setCreating((v) => !v); setCreateError(""); }}
+              className="inline-flex items-center gap-1 text-[11px] text-sky-500 hover:text-sky-600"
+            >
+              <Plus className="w-3.5 h-3.5" /> 新建相册
+            </button>
+          </div>
           <select
             value={albumId}
             onChange={(e) => setAlbumId(e.target.value ? Number(e.target.value) : "")}
             className="w-full px-4 py-2.5 rounded-xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/70 dark:border-white/10 text-sm text-slate-800 dark:text-white outline-none focus:border-sky-400"
           >
             <option value="">请选择相册</option>
-            {albums.map((album) => (
+            {localAlbums.map((album) => (
               <option key={album.id} value={album.id}>{album.title}（{album.photo_count} 张）</option>
             ))}
           </select>
-          {albums.length === 0 && <p className="text-[11px] text-amber-500 mt-1.5">还没有相册，请先关闭窗口并点击「新建相册」。</p>}
+          {creating && (
+            <div className="mt-2 p-2.5 rounded-xl bg-sky-500/5 border border-sky-400/30">
+              <div className="flex gap-2">
+                <input
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void createNewAlbum(); } }}
+                  placeholder="新相册名称，例如：毕业季"
+                  maxLength={100}
+                  className="flex-1 px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-sky-400"
+                />
+                <button
+                  type="button"
+                  onClick={createNewAlbum}
+                  disabled={createSaving}
+                  className="px-3 py-2 rounded-lg bg-sky-500 text-white text-xs font-medium hover:bg-sky-600 disabled:opacity-50"
+                >
+                  {createSaving ? "创建中..." : "创建"}
+                </button>
+              </div>
+              {createError && <p className="text-[10px] text-rose-500 mt-1.5">{createError}</p>}
+            </div>
+          )}
+          {localAlbums.length === 0 && !creating && <p className="text-[11px] text-amber-500 mt-1.5">还没有相册，点击右上角「新建相册」先建一个。</p>}
         </div>
 
         <div
