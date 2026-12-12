@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import type { Photo } from "@/data/photos";
 
@@ -12,16 +11,6 @@ interface PhotoCardProps {
 }
 
 export default function PhotoCard({ photo, index, onClick }: PhotoCardProps) {
-  const [loaded, setLoaded] = useState(false);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-
-  // 浏览器缓存命中时 onLoad 可能早于 React 绑定而不触发，
-  // 挂载后主动检查 complete，避免图片被误判为未加载而一直透明。
-  useEffect(() => {
-    setLoaded(false);
-    const img = imgRef.current;
-    if (img?.complete && img.naturalWidth > 0) setLoaded(true);
-  }, [photo.url]);
 
   const rotation = useMemo(() => {
     const seed = photo.id.charCodeAt(0) + photo.id.charCodeAt(photo.id.length - 1);
@@ -53,25 +42,13 @@ export default function PhotoCard({ photo, index, onClick }: PhotoCardProps) {
       <div className="relative bg-white dark:bg-slate-800 p-2 pb-6 md:p-2.5 md:pb-8 rounded-sm shadow-lg dark:shadow-black/30 group-hover:shadow-2xl transition-shadow duration-300">
         {/* 照片 */}
         <div className={`relative overflow-hidden rounded-[1px] ${isLandscape ? "aspect-[4/3]" : "aspect-[4/5]"}`}>
-          <Image
-            ref={imgRef}
+          <img
             src={photo.url}
             alt={photo.caption || "照片"}
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className={`object-cover transition-transform duration-500 group-hover:scale-105 ${
-              loaded ? "opacity-100" : "opacity-0"
-            }`}
-            onLoad={() => setLoaded(true)}
-            onError={() => setLoaded(true)}
+            loading="eager"
+            decoding="async"
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 bg-slate-200 dark:bg-slate-700"
           />
-          {!loaded && (
-            <div
-              className={`w-full bg-slate-200 dark:bg-slate-700 animate-pulse ${
-                isLandscape ? "aspect-[4/3]" : "aspect-[3/4]"
-              }`}
-            />
-          )}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300" />
         </div>
 
