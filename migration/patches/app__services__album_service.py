@@ -41,6 +41,9 @@ def create_album(session: Session, data: AlbumCreate) -> Album:
         raise HTTPException(400, "相册名称不能为空")
     if len(title) > 100:
         raise HTTPException(400, "相册名称过长")
+    exists = session.exec(select(Album).where(Album.title == title)).first()
+    if exists:
+        raise HTTPException(409, "已存在同名相册，请直接选择该相册")
     album = Album(
         title=title,
         description=(data.description or "").strip()[:500],
@@ -64,6 +67,11 @@ def update_album(session: Session, album_id: int, data: AlbumUpdate) -> Album:
             raise HTTPException(400, "相册名称不能为空")
         if len(title) > 100:
             raise HTTPException(400, "相册名称过长")
+        exists = session.exec(
+            select(Album).where(Album.title == title).where(Album.id != album_id)
+        ).first()
+        if exists:
+            raise HTTPException(409, "已存在同名相册，请换一个名称")
         album.title = title
     if "description" in values:
         album.description = (values["description"] or "").strip()[:500]
