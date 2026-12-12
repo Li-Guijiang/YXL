@@ -518,3 +518,14 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 4. `删除相册` 首次验收发现先删相册后删照片会触发外键错误，已在 `delete_album` 中增加 `session.flush()` 并复测通过。
 5. 撤销当前设备后 `/api/photo-admin/me` 立即返回 `authenticated:false`；退出后再次点击「添加照片」会重新弹出登录框。
 6. 桌面 1280 px 与移动端 430 px 截图检查：工具栏不溢出，登录弹窗、上传弹窗、设备列表在小屏可正常滚动。
+
+### 14.8 上传后不显示与相册内新建（1.8.1）
+
+1. 现象：照片实际已上传成功，数据库与 `/yxl/uploads/` 均有文件，但页面看不到新照片。
+2. 原因一：新照片默认排在相册末尾，原相册已有 9 张，上传后需要滚动到最底部才能看到。
+3. 原因二：`PhotoCard` 依赖 `next/image` 的 `onLoad` 设置 `loaded`，图片命中浏览器缓存时 `onLoad` 可能早于 React 绑定而不触发，图片一直保持 `opacity-0`，只剩骨架屏。
+4. 修复一：`add_photo` 新照片改用 `min(sort) - 1`，上传后排在相册最前；手动排序后统一为 `1..n`。
+5. 修复二：`PhotoCard` 增加 `ref` 与 `useEffect`，挂载时检查 `img.complete && naturalWidth > 0`，并补充 `onError`，缓存命中也能正常显示。
+6. 交互补充：上传弹窗内增加「+ 新建相册」，可直接输入名称创建并自动选中，无需退出弹窗再回页面操作。
+7. 构建说明：本机 Turbopack 在清理旧 `.next` 时长时间无输出，改用 `NEXT_DIST_DIR=.next2 npx next build --webpack`，构建完成后将 `.next2` 整体替换为 `.next`；打包时排除 `.next/cache`，产物约 4 MB。
+8. 本次 BUILD_ID：`miigjpXQDWesRR3VBhPfN`；已上传的两张照片调整到相册最前，验收时可见。

@@ -5,6 +5,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   compress: true,
 
+  // 允许通过环境变量指定构建输出目录，便于在受限环境中避开旧 .next 的批量清理
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+
   basePath: "/yxl",
   assetPrefix: "/yxl",
 
