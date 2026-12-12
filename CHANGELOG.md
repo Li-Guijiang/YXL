@@ -2,6 +2,21 @@
 
 本文件记录 YXL 专属站点的迭代过程。版本号按 `主.次.修订` 递增，日期为北京时间。
 
+## [1.8.3] - 2026-12-12
+
+### 修复
+
+- 修复浏览器长期复用旧照片墙页面的问题：Next 静态页面下发 `s-maxage=31536000`，导致服务器已更新但浏览器仍显示旧的 9 张照片。
+- Nginx 对 `/yxl/` 页面文档强制 `no-store`，并 `proxy_hide_header Cache-Control`；`/yxl/_next/static/` 保留一年 immutable 长缓存。
+- 照片墙新增「刷新」按钮，并在页面可见时每 30 秒同步相册列表，避免多标签页状态过期。
+
+### 验证
+
+- `/yxl/photowall` 响应头：`no-store, no-cache, must-revalidate, max-age=0`。
+- 静态 chunk 响应头：`public, max-age=31536000, immutable`。
+- 全新浏览器配置显示「她的日常（12 张）」与「杨小丽（2 张）」；用户最新上传照片 id 79 可正常访问。
+- 线上 BUILD_ID `bL_0RfvG6kyAcWyrsETh6`。
+
 ## [1.8.2] - 2026-12-12
 
 ### 修复

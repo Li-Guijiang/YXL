@@ -543,3 +543,13 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 9. 测试记录：访客写入 401；同名 409；空名 400；非法图片地址 400；非法类型 400；13 MB 文件返回 400（Nginx 16m 放行，后端 12 MB 限制生效）；临时相册创建、加图、计数、封面、删除级联全部通过。
 10. 界面测试：使用已登录 Cookie 打开照片墙，弹窗内新建相册后上传，页面自动出现新相册卡片并展开，封面与网格图片 `naturalWidth > 0`；新建后直接关闭弹窗，页面也能立即看到新相册；测试相册与测试照片均已清理。
 11. 本次 BUILD_ID：`Ap4MyZ3kquZJywb8XGLyX`。
+
+### 14.10 浏览器旧页面缓存（1.8.3）
+
+1. 现象：服务器接口已返回两个相册、12 张与 2 张照片，但用户浏览器仍显示「她的日常 9 张、2026-12-09」。
+2. 原因：Next.js 静态页面响应头为 `Cache-Control: s-maxage=31536000`，浏览器复用了旧 HTML 与旧 JS chunk；Nginx 虽设置 `proxy_no_cache`，但只影响 Nginx 自身缓存，不会阻止浏览器缓存上游响应。
+3. 修复：在 `location /yxl/` 中 `proxy_hide_header Cache-Control` 并统一下发 `no-store, no-cache, must-revalidate, max-age=0`；新增 `location /yxl/_next/static/` 单独设置 `public, max-age=31536000, immutable`，只让带 hash 的静态资源长缓存。
+4. 前端补充：照片墙增加「刷新」按钮，并在页面可见时每 30 秒同步一次相册列表，避免多标签页或后台标签页长期停留在旧状态。
+5. 验证：`curl` 检查 `/yxl/photowall` 响应头为 no-store，`/yxl/_next/static/...` 为 immutable；全新浏览器配置打开页面显示「她的日常 12 张」「杨小丽 2 张」。
+6. 用户最新上传的照片 id 79 已落在「她的日常」首位，文件可正常访问（HTTP 200，image/webp，83 KB）。
+7. 本次 BUILD_ID：`bL_0RfvG6kyAcWyrsETh6`。
