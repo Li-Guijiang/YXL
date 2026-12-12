@@ -462,3 +462,59 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 2. 本地构建需临时移除 `Noto_Serif_SC` 的 Google 字体请求（国内网络不可达），构建后立即恢复源码；线上衬线文字回退为系统字体。
 3. 通过 DevTools 协议真实派发 `ClipboardEvent` 与 `input[type=file]` 的 `change` 事件，两条路径均完成上传、预览、发送与图片展示；测试数据与测试图片已清理。
 4. 关键文件：`migration/patches/api-messages.ts`、`migration/patches/messages-page.tsx`、`migration/patches/app__api__upload.py`、`migration/patches/app__models__message.py`、`migration/patches/app__schemas__comment.py`、`migration/patches/app__services__message_service.py`。
+
+## 14. 照片墙管理员与相册管理（2026-12-12）
+
+### 14.1 权限模型
+
+1. 访客：可浏览相册、展开相册、查看大图；不显示任何编辑入口。
+2. 照片墙管理员：固定账号 `杨小丽`，仅能管理相册与照片，不进入其他后台模块。
+3. 管理员登录入口由「添加照片」按钮触发；未登录时先弹出登录框，登录成功后继续原来的添加入口。
+4. 相册写接口同时兼容照片墙 Cookie 会话与原有 Bearer 管理员令牌，避免影响既有 Vue 管理后台。
+
+### 14.2 口令与会话
+
+1. 口令只以 bcrypt 哈希写入服务器 `.env` 的 `PHOTO_ADMIN_PASSWORD_HASH`，代码与数据库均不保存明文。
+2. 相关环境变量：`PHOTO_ADMIN_USERNAME`、`PHOTO_ADMIN_PASSWORD_HASH`、`PHOTO_ADMIN_SESSION_DAYS=30`、`PHOTO_ADMIN_SESSION_HOURS=12`。
+3. 登录成功后写入 `yxl_photo_admin` Cookie：`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/`。勾选“记住这台设备”有效 30 天，否则 12 小时。
+4. 数据库只保存令牌的 SHA-256 摘要；新增表 `photo_admin_session`，记录设备标识、IP、User-Agent、登录时间、最近活跃时间、过期时间与撤销时间。
+5. 登录失败按 IP 限流：10 分钟内最多 5 次失败，超出返回 429。
+
+### 14.3 设备管理
+
+1. `GET /api/photo-admin/sessions` 返回当前账号所有有效会话，并标记当前设备。
+2. `DELETE /api/photo-admin/sessions/{id}` 撤销指定设备；撤销当前设备时同时清除 Cookie。
+3. `POST /api/photo-admin/logout-all` 撤销全部设备并清除当前 Cookie。
+4. 登录框会记住上次使用的账号名（仅账号，不保存密码）；页面提供「退出」按钮。
+
+### 14.4 相册与照片接口
+
+1. 相册：`POST /api/albums` 新建、`PUT /api/albums/{id}` 改名/说明/封面、`DELETE /api/albums/{id}` 删除相册及其照片。
+2. 照片：`POST /api/albums/photos` 添加、`PUT /api/albums/photos/{id}` 修改说明与排序、`DELETE /api/albums/photos/{id}` 删除。
+3. 上传：`POST /api/upload/album-photo`，仅照片墙 Cookie 会话可调用；限制 12 MB，等比缩放至最长边 2400 px，统一输出 WEBP，返回图片地址与方向。
+4. 新照片默认排在相册末尾；相册无封面时自动使用第一张照片，删除封面照片后自动回退到下一张。
+5. Nginx 站点 server 块须设置 `client_max_body_size 16m;`，否则大图会在进入后端前被拒绝。
+
+### 14.5 前端交互
+
+1. 照片墙按相册网格展示，卡片支持堆叠封面、展开查看与灯箱。
+2. 管理员登录后显示「新建相册 / 登录设备 / 退出」工具栏；相册展开后显示「添加照片 / 管理照片 / 编辑相册」。
+3. 添加照片支持点击选择、拖拽文件与批量上传，上传前可逐张填写说明。
+4. 管理照片支持拖动手柄排序、修改说明（失焦自动保存）、设为封面与删除。
+5. 删除相册前有二次确认，并提示会连同照片一并删除。
+
+### 14.6 迁移与部署
+
+1. 运行 `migration/scripts/29-photo-admin.py`：写入口令哈希并创建 `photo_admin_session` 表。
+2. 脚本默认读取 `/tmp/photo_admin_secret` 或环境变量 `PHOTO_ADMIN_PASSWORD`，执行后会删除临时口令文件。
+3. 部署顺序：上传后端文件 → 重启 `yxl-backend` → 本地构建前端并上传 `.next` → 重启 `yxl-frontend` → 重载 Nginx。
+4. 本次 BUILD_ID：`Ja4TPWyBYgGF3ZHF4Qm3c`。
+
+### 14.7 验收结果
+
+1. 未登录调用相册写接口返回 401；游客页面不显示编辑工具栏。
+2. 正确口令登录返回 200，Cookie 属性为 `HttpOnly; Secure; SameSite=lax; Max-Age=2592000`；错误口令返回 401。
+3. 新建相册、改名、添加照片、修改说明、排序、设为封面、删除照片、删除相册均返回预期状态码。
+4. `删除相册` 首次验收发现先删相册后删照片会触发外键错误，已在 `delete_album` 中增加 `session.flush()` 并复测通过。
+5. 撤销当前设备后 `/api/photo-admin/me` 立即返回 `authenticated:false`；退出后再次点击「添加照片」会重新弹出登录框。
+6. 桌面 1280 px 与移动端 430 px 截图检查：工具栏不溢出，登录弹窗、上传弹窗、设备列表在小屏可正常滚动。
