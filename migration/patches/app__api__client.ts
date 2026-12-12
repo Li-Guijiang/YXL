@@ -17,6 +17,8 @@ async function request<T>(
 ): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
+    // 相册/留言等内容随时变化，禁用浏览器缓存，避免看到旧数据
+    cache: options?.cache ?? "no-store",
     headers: {
       "Content-Type": "application/json",
       ...options?.headers,

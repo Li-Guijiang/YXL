@@ -561,3 +561,60 @@ Nginx 前缀 location 按最长匹配生效，`/yxl/api/music` 长于 `/yxl/api/
 3. 修复：照片卡片改为直接 `<img src={photo.url}>`，设置 `loading="eager"` 与 `decoding="async"`，不再经过 Next 图片优化器，也不依赖懒加载观察器；封面仍使用 Next Image。
 4. 验证：全新浏览器配置打开 `/yxl/photowall?v=20261212m`，展开「她的日常」后 12 张照片立即显示，包含最新上传的照片 id 79；无灰块、无强制刷新。
 5. 本次 BUILD_ID：`f__YYpqldXurJ3cmMKHBY`。
+
+
+---
+
+## 十三、照片墙 2.0：相册式图库的性能与体验重构
+
+### 13.1 背景与根因
+
+用户反馈「新建相册 / 上传后页面看不到、明明啥都没有」。排查后是多因叠加，不是单点 bug：
+
+1. **旧页面缓存**：Next 静态页面曾下发长缓存，Nginx 已改为 HTML `no-store`、静态 chunk 一年 immutable；
+   另新增 `CacheHealer`（chunk 加载失败自动刷新一次、bfcache 恢复广播 `yxl:resume`）兜底。
+2. **loading 竞态**：打开相册时 `loadPhotos` 早于 React 状态提交，`isOpen()` 判断失败 → loading 不置位，
+   慢网时先闪「这个相册还没有照片」。改用 `openedIdRef/openedSummaryRef` 同步记录，查看器内再以
+   `photoCount` 兜底显示骨架屏。
+3. **全尺寸原图直出 + N+1 请求**：首屏一次性请求所有相册的所有原图（单张 80-180KB），且相册列表后逐相册拉照片。
+4. **错误态被当成空态**：接口失败时列表置空并显示「暂无相册」，与「真的没有相册」无法区分。
+
+### 13.2 后端：多尺寸图片管线
+
+`POST /api/upload/album-photo` 一次生成三档 WEBP：原图（最长边 2400）、中图（1600）、缩略图（560，q74），
+响应返回 `url/mid/thumb/orientation`；原图≤1600 时不重复生成中图。批量脚本 `29-gen-photo-thumbs.py`
+为历史上传与内置图集补齐缩略图（内置 `yxl-NN.jpg` → `yxl-NN_t.webp`，520px q70），并清理历史 JPG 缩略图。
+
+### 13.3 前端重构
+
+1. 相册列表只发 1 个 `/api/albums` 请求；照片点开相册时按需加载并缓存，不再首屏全量。
+2. 相册查看器改为全屏浮层（手机为底部抽屉式全屏），不再用「跨列展开」把其他相册挤到屏幕外。
+3. 网格全部使用缩略图 + 骨架屏 + 淡入；`onLoad` 与 `img.complete` 双保险，缓存命中也不会一直透明。
+4. 悬停相册卡预取照片接口并预热前 12 张缩略图；空闲时预热第一个相册（尊重 `saveData` 省流量模式）。
+5. 灯箱用原图，切换时预加载前后两张；ESC 只关闭灯箱，不会连带关闭相册。
+6. 上传：弹窗内新建相册自动选中；两并发上传；成功后用接口返回数据**乐观插入**并自动打开目标相册，
+   实测上传完成 0.8s 内就能看到照片；部分失败也会先展示已成功部分。
+7. 轮询：45 秒 / 回前台轻量拉列表，用 `updated_at+photo_count+cover` 签名比对，无变化不触发重渲染。
+8. 管理弹窗、相册封面、首页照片墙预览统一走缩略图；全站 favicon 由 228KB 压到 64KB。
+
+### 13.4 Nginx 缓存
+
+`/yxl/uploads/`、`/uploads/` 增加 `proxy_hide_header Cache-Control` + `Cache-Control: public, max-age=31536000, immutable`
+（文件名含随机 UUID，内容不覆盖）；`/yxl/images/yxl/` 保持 7 天；页面 HTML 保持 `no-store`。
+
+### 13.5 验收
+
+1. `31-photo-e2e.py`：**34/34 PASS** —— 访客浏览、封面缩略图、打开相册 12 张全部加载、灯箱、ESC 行为、
+   管理员登录、弹窗内新建相册、上传、上传后即时可见、刷新持久化、匿名访客可见、移动端无横向溢出。
+2. 相册打开到 12 张缩略图全部加载：重构前 8.3s → 重构后 4.5s（无缓存首开，桌面 headless 实测），
+   二次打开命中 immutable 缓存接近 0 延迟。
+3. 线上 BUILD_ID `_dg6JwZ8_fzAMJwgI5Dlv`；相册数据恢复为「她的日常 12 张」「杨小丽 2 张」，
+   孤儿图片文件已清理（uploads 仅保留 17 个被引用文件），测试数据全部清除。
+
+### 13.6 复现文件
+
+- `migration/patches/`：`app__photowall__page.tsx`、`components__photos__*.tsx`、
+  `app__api__albums.ts`、`app__api__client.ts`、`app__api__upload.py`、`app__layout.tsx`、`components__layout__CacheHealer.tsx`
+- `migration/scripts/`：`29-gen-photo-thumbs.py`、`30-deploy-frontend.sh`、`31-photo-e2e.py`、
+  `32-build-frontend.ps1`、`33-cleanup-orphan-files.py`
+- `migration/nginx/liguijiang.com.yxl.conf`

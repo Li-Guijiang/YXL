@@ -132,8 +132,10 @@ export function logoutAllPhotoAdmin() {
   return request<{ ok: boolean; revoked: number }>("/api/photo-admin/logout-all", { method: "POST" });
 }
 
-/** 上传相册照片，成功后返回图片地址与方向 */
-export async function uploadAlbumPhoto(file: File): Promise<{ url: string; orientation: string }> {
+/** 上传相册照片，成功后返回原图/中图/缩略图地址与方向 */
+export async function uploadAlbumPhoto(
+  file: File
+): Promise<{ url: string; mid?: string; thumb?: string; orientation: string }> {
   const form = new FormData();
   form.append("file", file);
   const res = await fetch(`${BASE_URL}/api/upload/album-photo`, {

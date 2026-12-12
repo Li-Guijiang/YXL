@@ -19,6 +19,7 @@ import {
   addPhoto,
   createAlbum,
   deletePhoto,
+  getAlbumById,
   getAlbumPhotos,
   getPhotoAdminSessions,
   logoutAllPhotoAdmin,
@@ -31,6 +32,7 @@ import {
   type PhotoAdminSessionInfo,
   type PhotoItem,
 } from "@/app/api/albums";
+import { photoThumbUrl } from "./imageUrls";
 
 function ModalShell({
   open,
@@ -139,6 +141,7 @@ export function PhotoAdminLoginModal({
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
+            data-testid="login-username"
             className="w-full px-4 py-2.5 rounded-xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/70 dark:border-white/10 text-sm text-slate-800 dark:text-white outline-none focus:border-sky-400"
             placeholder="请输入管理员账号"
           />
@@ -150,6 +153,7 @@ export function PhotoAdminLoginModal({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
+            data-testid="login-password"
             className="w-full px-4 py-2.5 rounded-xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/70 dark:border-white/10 text-sm text-slate-800 dark:text-white outline-none focus:border-sky-400"
             placeholder="请输入密码"
           />
@@ -169,6 +173,7 @@ export function PhotoAdminLoginModal({
         {error && <p className="text-xs text-rose-500 bg-rose-500/10 rounded-lg px-3 py-2">{error}</p>}
         <button
           type="submit"
+          data-testid="login-submit"
           disabled={loading}
           className="w-full min-h-[44px] rounded-xl bg-sky-500 text-white text-sm font-medium hover:bg-sky-600 disabled:opacity-50 flex items-center justify-center gap-2"
         >
@@ -243,6 +248,7 @@ export function AlbumFormModal({
             onChange={(e) => setTitle(e.target.value)}
             maxLength={100}
             className="w-full px-4 py-2.5 rounded-xl bg-white/70 dark:bg-slate-800/70 border border-slate-200/70 dark:border-white/10 text-sm text-slate-800 dark:text-white outline-none focus:border-sky-400"
+            data-testid="album-title-input"
             placeholder="例如：她的日常、毕业季、学院场景"
           />
         </div>
@@ -260,6 +266,7 @@ export function AlbumFormModal({
         {error && <p className="text-xs text-rose-500 bg-rose-500/10 rounded-lg px-3 py-2">{error}</p>}
         <button
           type="submit"
+          data-testid="album-save"
           disabled={saving}
           className="w-full min-h-[44px] rounded-xl bg-sky-500 text-white text-sm font-medium hover:bg-sky-600 disabled:opacity-50 flex items-center justify-center gap-2"
         >
@@ -294,7 +301,7 @@ export function PhotoUploadModal({
   albums: AlbumItem[];
   initialAlbumId?: number | null;
   onClose: () => void;
-  onDone: (albumId: number) => void;
+  onDone: (albumId: number, created: PhotoItem[], album: AlbumItem | null) => void;
   onAlbumCreated?: (album: AlbumItem) => void;
 }) {
   const [albumId, setAlbumId] = useState<number | "">("");
@@ -385,23 +392,41 @@ export function PhotoUploadModal({
     }
     setUploading(true);
     setError("");
+    const created: PhotoItem[] = [];
     try {
-      for (let i = 0; i < pending.length; i++) {
-        const item = pending[i];
-        setProgress(`正在上传 ${i + 1} / ${pending.length}`);
-        const uploaded = await uploadAlbumPhoto(item.file);
-        await addPhoto({
-          album_id: Number(targetAlbumId),
-          url: uploaded.url,
-          caption: item.caption.trim(),
-          orientation: uploaded.orientation,
-        });
-      }
+      // 两个并发上传，兼顾速度与 1.8 GB 小服务器的图片转码压力
+      let cursor = 0;
+      let finished = 0;
+      const worker = async () => {
+        while (cursor < pending.length) {
+          const item = pending[cursor++];
+          const uploaded = await uploadAlbumPhoto(item.file);
+          const photo = await addPhoto({
+            album_id: Number(targetAlbumId),
+            url: uploaded.url,
+            caption: item.caption.trim(),
+            orientation: uploaded.orientation,
+          });
+          created.push(photo);
+          finished += 1;
+          setProgress(`正在上传 ${finished} / ${pending.length}`);
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      created.sort((a, b) => b.id - a.id);
       setProgress("上传完成");
       pending.forEach((p) => URL.revokeObjectURL(p.preview));
-      onDone(Number(targetAlbumId));
+      const fresh = await getAlbumById(Number(targetAlbumId)).catch(() => null);
+      onDone(Number(targetAlbumId), created, fresh);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "上传失败");
+      const message = err instanceof Error ? err.message : "上传失败";
+      if (created.length > 0) {
+        // 部分成功也立即展示，剩余照片可稍后重试
+        const fresh = await getAlbumById(Number(targetAlbumId)).catch(() => null);
+        onDone(Number(targetAlbumId), created, fresh);
+      } else {
+        setError(message);
+      }
     } finally {
       setUploading(false);
     }
@@ -415,6 +440,7 @@ export function PhotoUploadModal({
             <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">上传到相册</label>
             <button
               type="button"
+              data-testid="upload-create-toggle"
               onClick={() => { setCreating((v) => !v); setCreateError(""); }}
               className="inline-flex items-center gap-1 text-[11px] text-sky-500 hover:text-sky-600"
             >
@@ -422,6 +448,7 @@ export function PhotoUploadModal({
             </button>
           </div>
           <select
+            data-testid="upload-album-select"
             value={albumId}
             onChange={(e) => {
               const value = e.target.value ? Number(e.target.value) : "";
@@ -442,12 +469,14 @@ export function PhotoUploadModal({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void createNewAlbum(); } }}
+                  data-testid="upload-new-title"
                   placeholder="新相册名称，例如：毕业季"
                   maxLength={100}
                   className="flex-1 px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-900/60 border border-slate-200/60 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-sky-400"
                 />
                 <button
                   type="button"
+                  data-testid="upload-create-confirm"
                   onClick={createNewAlbum}
                   disabled={createSaving}
                   className="px-3 py-2 rounded-lg bg-sky-500 text-white text-xs font-medium hover:bg-sky-600 disabled:opacity-50"
@@ -479,6 +508,7 @@ export function PhotoUploadModal({
           </button>
           <input
             ref={inputRef}
+            data-testid="upload-file"
             type="file"
             accept="image/*"
             multiple
@@ -498,6 +528,7 @@ export function PhotoUploadModal({
                     value={item.caption}
                     onChange={(e) => setPending((prev) => prev.map((p) => p.id === item.id ? { ...p, caption: e.target.value } : p))}
                     maxLength={200}
+                    data-testid="upload-caption"
                     placeholder="照片说明（可选）"
                     className="mt-1 w-full px-2.5 py-1.5 rounded-lg bg-white/70 dark:bg-slate-900/50 border border-slate-200/60 dark:border-white/10 text-xs text-slate-700 dark:text-slate-200 outline-none focus:border-sky-400"
                   />
@@ -517,6 +548,7 @@ export function PhotoUploadModal({
           <span className="text-[11px] text-slate-400">已选择 {pending.length} 张</span>
           <button
             type="button"
+            data-testid="upload-submit"
             onClick={submit}
             disabled={uploading || !pending.length || !albumId}
             className="min-h-[44px] px-6 rounded-xl bg-sky-500 text-white text-sm font-medium hover:bg-sky-600 disabled:opacity-50 flex items-center gap-2"
@@ -574,7 +606,13 @@ function SortablePhotoRow({
       >
         <GripVertical className="w-5 h-5" />
       </button>
-      <img src={photo.url} alt={photo.caption || "照片"} className="w-16 h-16 rounded-lg object-cover shrink-0" />
+      <img
+        src={photoThumbUrl(photo.url) || photo.url}
+        alt={photo.caption || "照片"}
+        loading="lazy"
+        decoding="async"
+        className="w-16 h-16 rounded-lg object-cover shrink-0"
+      />
       <div className="flex-1 min-w-0">
         <input
           value={caption}
