@@ -108,10 +108,11 @@ def add_photo(session: Session, data: PhotoCreate) -> Photo:
     url = (data.url or "").strip()
     if not (url.startswith("/yxl/uploads/") or url.startswith("/yxl/images/") or url.startswith("https://")):
         raise HTTPException(400, "图片地址不合法")
-    max_sort = session.exec(
-        select(func.max(Photo.sort)).where(Photo.album_id == data.album_id)
+    min_sort = session.exec(
+        select(func.min(Photo.sort)).where(Photo.album_id == data.album_id)
     ).one()
-    next_sort = (max_sort or 0) + 1
+    # 新照片放在最前面，上传后无需滚动即可看到；手动排序后统一为 1..n
+    next_sort = (min_sort or 1) - 1
     photo = Photo(
         album_id=data.album_id,
         url=url[:500],
