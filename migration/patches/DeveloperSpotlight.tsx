@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { developer, gameProject } from "@/data/developer";
+import { getNoticeMessageCount } from "@/app/api/notice";
 
 function openAnnouncement() {
   window.dispatchEvent(new CustomEvent("yxl:open-dev-announcement"));
@@ -10,6 +12,22 @@ function openAnnouncement() {
 
 /** 首页常驻的开发者企划横幅：让「谁在开发这个网站 / 即将有什么」被看见 */
 export default function DeveloperSpotlight() {
+  const [noticeCount, setNoticeCount] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    getNoticeMessageCount()
+      .then((data) => {
+        if (alive) setNoticeCount(data.count || 0);
+      })
+      .catch(() => {
+        /* 接口异常时保持默认文案 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   return (
     <div
       className="relative overflow-hidden rounded-3xl border border-[#EBCFB2]/80 p-3.5 shadow-lg shadow-[#A96B3F]/10 sm:p-4"
@@ -53,7 +71,9 @@ export default function DeveloperSpotlight() {
               开发者正在筹备一款剧情 RPG 小游戏 · {gameProject.codename}
             </p>
             <p className="mt-0.5 line-clamp-1 text-[10px] text-[#8E6B53] sm:truncate sm:text-[11px]">
-              点击查看开发公告，或者先认识一下本站作者。
+              {noticeCount > 0
+                ? `已有 ${noticeCount} 条公告留言 · 点击查看公告，或者先认识一下本站作者。`
+                : "点击查看开发公告，或者先认识一下本站作者。"}
             </p>
           </div>
         </div>
@@ -66,6 +86,11 @@ export default function DeveloperSpotlight() {
           >
             <Sparkles className="h-3.5 w-3.5" />
             查看公告
+            {noticeCount > 0 && (
+              <span className="rounded-full bg-white/25 px-1.5 py-0.5 text-[9px] font-bold text-white">
+                ♡ {noticeCount}
+              </span>
+            )}
           </button>
           <Link
             href="/developer"

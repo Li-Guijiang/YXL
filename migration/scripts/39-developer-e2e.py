@@ -181,15 +181,31 @@ def main():
     c = CDP()
     try:
         # ========== 1. 桌面首页 & 公告 ==========
-        print("\n[1] 桌面首页 · 开发者公告自动弹出", flush=True)
+        print("\n[1] 桌面首页 · 公告自动弹出 + 公告留言板", flush=True)
         c.nav(BASE + "/")
         time.sleep(2)
-        c.ev("localStorage.removeItem('yxl-dev-notice-2026-12')")
+        # 模拟旧版留下的 3 天抑制记录，新版本应忽略它
+        c.ev("localStorage.setItem('yxl-dev-notice-2026-12', String(Date.now())); sessionStorage.removeItem('yxl-dev-notice-session-v2')")
         c.nav(BASE + "/")
         ok_popup = c.wait("!!document.querySelector('[role=\"dialog\"]') && document.body.innerText.includes('Dream👀 · 开发者')", 25)
-        check("公告自动弹出（首次访问）", ok_popup)
+        check("公告自动弹出（不再受旧 3 天规则限制）", ok_popup)
         time.sleep(1.6)
         c.shot("01_popup_line1")
+
+        # 留言板应一眼可见，并可提交留言
+        board_visible = c.ev("!!document.querySelector('#dev-notice-board') && document.body.innerText.includes('公告留言板')")
+        check("弹窗内展示公告专属留言板", bool(board_visible))
+        c.ev("""(()=>{const el=document.querySelector('input[aria-label="昵称"]'); if(!el) return false; el.focus(); return true;})()""")
+        c.cmd("Input.insertText", {"text": "E2E访客"})
+        c.ev("""(()=>{const el=document.querySelector('input[aria-label="留言内容"]'); if(!el) return false; el.focus(); return true;})()""")
+        c.cmd("Input.insertText", {"text": "E2E自检：期待这个游戏上线！"})
+        c.ev("""(()=>{const b=document.querySelector('button[aria-label="发送留言"]'); if(!b) return false; b.click(); return true;})()""")
+        posted = c.wait("document.body.innerText.includes('E2E自检：期待这个游戏上线！')", 20)
+        check("提交公告留言成功并即时显示", bool(posted))
+        time.sleep(0.7)
+        c.shot("02a_announcement_board")
+        api_persist = c.ev("fetch('/yxl/api/notice-messages?_t='+Date.now()).then(r=>r.json()).then(d=>JSON.stringify(d.map(x=>x.content)))")
+        check("留言已写入服务端并持久化", "E2E自检" in (api_persist or ""))
 
         # 点击对话框推进直到出现选择
         for _ in range(10):
@@ -249,11 +265,13 @@ def main():
         c.nav(BASE + "/")
         time.sleep(2.5)
         auto_again = c.ev("document.body.innerText.includes(\"DEVELOPER'S LETTER\") && document.body.innerText.includes('期待一下')")
-        check("关闭后 3 天内不再自动弹出", not auto_again)
+        check("同一浏览会话内不再重复弹出", not auto_again)
         spotlight = c.ev("document.body.innerText.includes('开发者正在筹备一款剧情 RPG 小游戏')")
         check("首页显示开发者企划横幅", bool(spotlight))
         moe_spot = c.ev("""(()=>[...document.images].some(i=>(i.currentSrc||i.src).includes('avatar-moe')))()""")
         check("首页横幅使用图一头像", bool(moe_spot))
+        spot_count = c.wait("document.body.innerText.includes('条公告留言')", 10)
+        check("首页横幅显示公告留言数量", bool(spot_count))
         home_real = c.ev("document.body.innerText.includes('李贵江')")
         check("首页不出现真名", not home_real)
         c.shot("05_home_spotlight")
@@ -301,11 +319,13 @@ def main():
         print("\n[6] 移动端", flush=True)
         c.cmd("Emulation.setDeviceMetricsOverride", {"width": 430, "height": 932, "deviceScaleFactor": 2, "mobile": True})
         c.nav(BASE + "/")
-        c.ev("localStorage.removeItem('yxl-dev-notice-2026-12')")
+        c.ev("sessionStorage.removeItem('yxl-dev-notice-session-v2')")
         c.nav(BASE + "/")
         ok_m = c.wait("!!document.querySelector('[role=\"dialog\"]') && document.body.innerText.includes('Dream👀 · 开发者')", 30)
         time.sleep(1.8)
         check("移动端公告自动弹出", ok_m)
+        mobile_board = c.ev("!!document.querySelector('#dev-notice-board')")
+        check("移动端弹窗内留言板可见", bool(mobile_board))
         c.shot("09_popup_mobile")
         # 推进到选择，确认移动端可完整操作
         for _ in range(10):
@@ -340,4 +360,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

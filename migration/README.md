@@ -757,3 +757,67 @@ API 已返回最新相册（连用户刚建的 333 都在），页面渲染最�
   （「你会走过熟悉的走廊……拼成一个完整的故事」），开发者页不再出现「杨小丽」；
 - 「关于我」文案重写为纯介绍（技术经历 + 长期维护站点的心意），无姓名、无学校；
 - E2E 增加断言：真名计数=1、无学校文本、开发者页不提杨小丽；35/35 PASS。
+
+
+---
+
+## 十六、开发者公告留言板（公告专属，2026-12-14）
+
+### 16.1 背景与问题
+
+- 用户反馈「这次打开网站弹窗不见了」：旧实现用 localStorage 记录关闭时间，关闭后 3 天不再自动弹出，导致反复测试时看不到。
+- 新需求：公告弹窗里要有**公告专属留言板**，位置显眼、吸引眼球；弹窗动画再升级。
+
+### 16.2 后端：独立公告留言 API
+
+新增表 `notice_message`（独立于普通留言板 `message`，只服务公告弹窗）：
+
+| 字段 | 说明 |
+| --- | --- |
+| nickname | 昵称，最多 20 字，空则「路过的旅人」 |
+| content | 留言正文，最多 120 字 |
+| ip | 客户端 IP（限流用，不对外返回） |
+| status | approved（默认） |
+| created_at | 创建时间 |
+
+接口（Nginx `/yxl/api/` → FastAPI `:8000/api/`）：
+
+- `GET /api/notice-messages?limit=50`：最新在前；
+- `GET /api/notice-messages/count`：总数（首页横幅展示）；
+- `POST /api/notice-messages`：`{ nickname?, content }`；校验 1–120 字；
+  同一 IP 6 秒内重复提交返回 429「留言太快啦」，每日上限 40 条。
+
+实现文件：`app/models/notice_message.py`、`app/schemas/notice.py`、
+`app/services/notice_service.py`、`app/api/notice_messages.py`；
+并在 `app/models/__init__.py`、`app/schemas/__init__.py`、`app/api/router.py` 注册。
+`SQLModel.metadata.create_all` 在重启时自动建表（参考 `migration/sql/notice_message.sql`）。
+
+### 16.3 前端：视觉小说双栏弹窗 + 留言板
+
+- **触发规则改为 sessionStorage**（`yxl-dev-notice-session-v2`）：每次浏览器会话自动弹一次，
+  关闭后同标签页内不再打扰；旧的 3 天 localStorage 规则废弃；
+- **布局**：桌面为左右两栏（左：VN 场景 + 对话框；右：公告留言板），移动端上下堆叠可滚动；
+- **留言板显眼**：右侧整列固定存在，标题「公告留言板」+ 实时数量、顶部彩色流光条、
+  场景右下角「N 条留言 →」角标（点击直接聚焦输入框）、结尾还有「去留言」按钮；
+- **留言列表**：渐变首字母头像、昵称、相对时间、内容；最新在前；空状态「来写下第一条期待吧」；
+- **输入区**：昵称 + 内容（0/120 计数）+ 发送按钮；Enter 发送；成功后同步插入列表并高亮 2.8 秒，
+  飘出小爱心、Toast「留言已送达」；失败展示后端文案（如限流提示）；
+- **接口**：`app/api/notice.ts`（getNoticeMessages / getNoticeMessageCount / createNoticeMessage），
+  首页横幅读取总数显示「已有 N 条公告留言」。
+
+### 16.4 动画升级
+
+- 弹窗 spring 入场、月亮缩放淡入、开发猫从左滑入、开屏 14 片花瓣爆裂；
+- 台词逐句 AnimatePresence 淡入淡出、打字机光标；
+- 选项按钮 stagger 依次浮现、hover/tap 反馈；
+- 留言卡片 layout 动画 + 新留言霓虹高亮、发送爱心粒子；
+- 顶部流光渐变条、星星闪烁、云霞漂浮、花瓣循环飘落；
+- `prefers-reduced-motion` 下自动关闭文字机与粒子动画。
+
+### 16.5 部署与验证
+
+- 后端：上传 4 个新文件 + 注册路由后 `pm2 restart yxl-backend`，`/api/health` 正常，自动建表；
+- 前端：使用标准构建/部署流程，BUILD_ID `_WmIUvHwFxCYE9Xwf3y6e`；
+- E2E 升级为 **40/40 PASS**：旧 3 天规则被忽略仍自动弹出、留言板可见、UI 提交成功并即时显示、
+  服务端持久化、首页横幅留言数、移动端留言板可见、原有隐私/头像/导航断言全部保留；
+- 测试留言通过 `42-clean-e2e-notice.sh` 清理（按关键词删除）。
