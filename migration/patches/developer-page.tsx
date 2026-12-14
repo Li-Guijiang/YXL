@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
@@ -13,7 +13,6 @@ import {
   Database,
   ExternalLink,
   Gamepad2,
-  GraduationCap,
   Heart,
   MapPin,
   Palette,
@@ -133,7 +132,7 @@ export default function DeveloperPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={developer.avatar}
-                    alt={`${developer.name} 的头像`}
+                    alt={`${developer.nickname} 的头像`}
                     className="h-full w-full object-cover"
                     fetchPriority="high"
                   />
@@ -159,10 +158,6 @@ export default function DeveloperPage() {
               <p className="vn-serif mt-1.5 text-sm text-[#6B5142] sm:text-[15px]">「{developer.tagline}」</p>
 
               <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] text-[#7A5A44] sm:text-[11px]">
-                <span className="inline-flex items-center gap-1 rounded-full border border-[#E7C6A8]/80 bg-white/60 px-2.5 py-1">
-                  <GraduationCap className="h-3.5 w-3.5" />
-                  {developer.school}
-                </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#E7C6A8]/80 bg-white/60 px-2.5 py-1">
                   <GithubIcon className="h-3.5 w-3.5" />
                   {developer.repoCount} 个开源仓库
@@ -260,7 +255,7 @@ export default function DeveloperPage() {
               <p>
                 <span className="text-[#8BE3C3]">$</span> whoami
               </p>
-              <p className="text-[#FFB98A]">李贵江 · Li-Guijiang</p>
+              <p className="text-[#FFB98A]">Dream👀 · Li-Guijiang</p>
               <p>
                 <span className="text-[#8BE3C3]">$</span> cat contact.json
               </p>
@@ -572,3 +567,4 @@ export default function DeveloperPage() {
     </div>
   );
 }
+

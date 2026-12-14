@@ -26,7 +26,6 @@ export const developer = {
   tagline: "把想法做成能跑的东西。",
   avatar: "/yxl/images/developer/avatar-real.jpg",
   avatarMoe: "/yxl/images/developer/avatar-moe.jpg",
-  school: "贵州职业技术学院 · 信息工程学院",
   github: "https://github.com/Li-Guijiang",
   qq: "599575094",
   wechat: "BlueArchive46BA",
@@ -36,14 +35,14 @@ export const developer = {
   siteCommits: 140,
   languages: ["ASP.NET", "CSS", "Jupyter Notebook", "Python", "TypeScript", "Vue"],
   intro: [
-    "我是李贵江，网名 Dream👀，一名还在路上的全栈开发者。喜欢把一个模糊的念头，一点点变成能被打开、被使用、被记住的东西。",
-    "从 Python 自动化、YOLOv8 视觉检测，到 Spring / FastAPI 后端、Next.js 全栈，再到三维重建与 AI 应用，我习惯边做边学，把每次比赛、每个需求都当成一次真实的练习。",
-    "这个站点是写给杨小丽的长期纪念空间。写代码、调排版、修缓存、做 3D 场景，都是想让它在很多年以后依然能打开。",
+    "一名还在路上的全栈开发者。喜欢把一个模糊的念头，一点点变成能被打开、被使用、被记住的东西。",
+    "从 Python 自动化、视觉检测，到 Spring / FastAPI 后端、Next.js 全栈，再到三维重建与 AI 应用，我习惯边做边学，把每个项目、每次需求都当成一次真实的练习。",
+    "这个站点是我用代码长期维护的一份纪念，写给很重要的人。写代码、调排版、修缓存、做 3D 场景，都是想让它在很多年以后依然能打开。",
   ],
   now: [
     "在做一款剧情向 RPG 小游戏（代号 PROJECT YXL-01）",
-    "为 YXL 站点持续做体验与性能优化",
-    "备赛数据加工利用 / 技能大赛",
+    "为这个站点持续做体验与性能优化",
+    "探索 AI 应用与 3D 场景的结合",
     "持续维护 DreamAI 等开源项目",
   ],
   skillGroups: [
@@ -71,7 +70,7 @@ export const developer = {
   projects: [
     {
         "name": "YXL",
-        "desc": "为杨小丽长期维护的专属站点：Next.js 16 + FastAPI + MySQL，包含相册式图库与可漫游的三维学院场景。",
+        "desc": "长期维护的专属纪念站点：Next.js 16 + FastAPI + MySQL，包含相册式图库与可漫游的三维学院场景。",
         "lang": "TypeScript",
         "stars": 1,
         "forks": 1,
@@ -144,8 +143,8 @@ export const developer = {
   ],
   timeline: [
     { date: "2025.08", title: "加入 GitHub", desc: "注册 Li-Guijiang，开始把作品放到公开仓库。" },
-    { date: "2026.11", title: "备赛与项目并行", desc: "数据加工利用、技能大赛、智能制造与视觉检测项目持续推进。" },
-    { date: "2026.12.08", title: "YXL 站点启动", desc: "为杨小丽开始搭建专属站点，从静态页到全栈迁移。" },
+    { date: "2026.11", title: "项目并行期", desc: "数据加工、智能制造与视觉检测项目持续推进。" },
+    { date: "2026.12.08", title: "YXL 站点启动", desc: "开始搭建专属纪念站点，从静态页到全栈迁移。" },
     { date: "2026.12.12", title: "照片墙 2.0", desc: "相册式图库、缩略图管线、性能与缓存重构。" },
     { date: "2026.12.14", title: "开发者页 & 游戏企划", desc: "上线开发者公告与档案，宣布剧情 RPG 小游戏计划。" },
   ],
@@ -160,5 +159,5 @@ export const gameProject = {
   platform: "Web 端优先",
   features: ["重走学院 3 楼实景", "收集散落的记忆碎片", "对话选择与多结局", "由真实三维场景驱动"],
   description:
-    "这是一款把学院实景与故事结合起来的剧情小游戏：你会陪着杨小丽走过熟悉的走廊，在光斑和地砖之间捡起被遗忘的片段，把一段普通的校园日常，拼成一个只属于她的故事。",
+    "这是一款把学院实景与故事结合起来的剧情小游戏：你会走过熟悉的走廊，在光斑和地砖之间捡起被遗忘的片段，把一段普通的校园日常，拼成一个完整的故事。",
 };
