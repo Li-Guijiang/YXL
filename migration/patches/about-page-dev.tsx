@@ -183,7 +183,7 @@ export default async function AboutPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={developer.avatarMoe}
-                  alt={`${developer.name} 的头像`}
+                  alt={`${developer.nickname} 的头像`}
                   className="h-16 w-16 rounded-2xl border-2 border-white object-cover shadow-lg"
                 />
                 <div className="min-w-0 flex-1">
