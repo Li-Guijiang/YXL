@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Gamepad2, Heart, Sparkles, X } from "lucide-react";
 import DevMascot from "@/components/developer/DevMascot";
-import { gameProject } from "@/data/developer";
+import { developer, gameProject } from "@/data/developer";
 import { useToast } from "@/components/providers/ToastProvider";
 
 const NOTICE_KEY = "yxl-dev-notice-2026-12";
@@ -339,7 +339,13 @@ export default function DeveloperAnnouncement() {
                   advance();
                 }}
               >
-                <span className="vn-nameplate absolute -top-3.5 left-4 rounded-full px-3.5 py-1 text-[11px] font-bold tracking-wider text-white sm:left-6">
+                <span className="vn-nameplate absolute -top-3.5 left-4 flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3.5 text-[11px] font-bold tracking-wider text-white sm:left-6">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={developer.avatarMoe}
+                    alt=""
+                    className="h-5 w-5 rounded-full border border-white/70 object-cover"
+                  />
                   李贵江 · 开发者
                 </span>
 

@@ -50,9 +50,12 @@ export default function BeianBar() {
           className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-[#B4623F] dark:text-slate-400 dark:hover:text-[#F0A97A]"
           title="认识本站开发者"
         >
-          <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-gradient-to-br from-[#F6A877] to-[#E77C5C] text-[9px] font-bold text-white">
-            L
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/yxl/images/developer/avatar-moe.jpg"
+            alt=""
+            className="h-4 w-4 rounded-full object-cover"
+          />
           设计开发 · 李贵江
         </Link>
       </div>

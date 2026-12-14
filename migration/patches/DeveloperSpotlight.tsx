@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
-import DevMascot from "@/components/developer/DevMascot";
-import { gameProject } from "@/data/developer";
+import { developer, gameProject } from "@/data/developer";
 
 function openAnnouncement() {
   window.dispatchEvent(new CustomEvent("yxl:open-dev-announcement"));
@@ -25,13 +24,23 @@ export default function DeveloperSpotlight() {
       <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
-            className="hidden h-14 w-14 shrink-0 items-center justify-center sm:flex"
+            className="hidden h-14 w-14 shrink-0 sm:flex"
             style={{ animation: "vn-float-slow 4.6s ease-in-out infinite" }}
           >
-            <DevMascot head className="h-full w-full" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={developer.avatarMoe}
+              alt="开发者头像"
+              className="h-full w-full rounded-full border-2 border-white/80 object-cover shadow-md"
+            />
           </span>
           <span className="sm:hidden">
-            <DevMascot head className="h-11 w-11" idle={false} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={developer.avatarMoe}
+              alt="开发者头像"
+              className="h-11 w-11 rounded-full border-2 border-white/80 object-cover shadow-md"
+            />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-bold tracking-[0.18em] text-[#B06A45]">

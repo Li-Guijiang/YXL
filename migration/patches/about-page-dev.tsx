@@ -182,7 +182,7 @@ export default async function AboutPage() {
               <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={developer.avatar}
+                  src={developer.avatarMoe}
                   alt={`${developer.name} 的头像`}
                   className="h-16 w-16 rounded-2xl border-2 border-white object-cover shadow-lg"
                 />
