@@ -19,6 +19,7 @@ export interface DevSkillGroup {
 
 export const developer = {
   name: "李贵江",
+  nickname: "Dream👀",
   handle: "Li-Guijiang",
   letter: "L",
   role: "全栈开发者 · AI 应用 · 数据与 3D",
@@ -35,7 +36,7 @@ export const developer = {
   siteCommits: 140,
   languages: ["ASP.NET", "CSS", "Jupyter Notebook", "Python", "TypeScript", "Vue"],
   intro: [
-    "我是李贵江，一名还在路上的全栈开发者。喜欢把一个模糊的念头，一点点变成能被打开、被使用、被记住的东西。",
+    "我是李贵江，网名 Dream👀，一名还在路上的全栈开发者。喜欢把一个模糊的念头，一点点变成能被打开、被使用、被记住的东西。",
     "从 Python 自动化、YOLOv8 视觉检测，到 Spring / FastAPI 后端、Next.js 全栈，再到三维重建与 AI 应用，我习惯边做边学，把每次比赛、每个需求都当成一次真实的练习。",
     "这个站点是写给杨小丽的长期纪念空间。写代码、调排版、修缓存、做 3D 场景，都是想让它在很多年以后依然能打开。",
   ],

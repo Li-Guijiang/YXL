@@ -14,7 +14,7 @@ const SHOW_WINDOW = 3 * 24 * 60 * 60 * 1000; // 3 天内不重复自动弹出
 const ORANGE = "#F08A6B";
 
 const LINES = [
-  "喵～欢迎来到杨小丽的专属站点！我是这里的开发者，李贵江。",
+  `喵～欢迎来到杨小丽的专属站点！我是这里的开发者，${developer.nickname}。`,
   "偷偷告诉你一个企划：我正把这里的一部分，做成一款可以玩的剧情 RPG 小游戏——代号 PROJECT YXL-01。",
   "你会陪着杨小丽重走学院的走廊，在光斑和地砖之间捡起被遗忘的记忆碎片，把它们拼成一个只属于她的故事。",
   "游戏还在企划中，名字先保密。想第一时间玩到的话——先记住这个站点，或者来认识一下我。",
@@ -346,7 +346,7 @@ export default function DeveloperAnnouncement() {
                     alt=""
                     className="h-5 w-5 rounded-full border border-white/70 object-cover"
                   />
-                  李贵江 · 开发者
+                  {developer.nickname} · 开发者
                 </span>
 
                 <p className="vn-serif min-h-[92px] text-[15px] leading-8 text-[#4A3A33] sm:min-h-[104px] sm:text-[17px] sm:leading-9">

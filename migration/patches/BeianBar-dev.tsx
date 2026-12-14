@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { siteConfig } from "@/siteConfig";
+import { developer } from "@/data/developer";
 
 /**
  * 全站页脚备案栏：工信部备案 + 公安联网备案，固定显示在每一页底部。
@@ -56,7 +57,7 @@ export default function BeianBar() {
             alt=""
             className="h-4 w-4 rounded-full object-cover"
           />
-          设计开发 · 李贵江
+          设计开发 · {developer.nickname}
         </Link>
       </div>
     </footer>

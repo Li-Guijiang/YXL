@@ -149,6 +149,7 @@ export default function DeveloperPage() {
               <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-bold tracking-[0.18em] text-[#B06A45] sm:text-[10px]">
                 <span className="rounded-full bg-[#FCE6D2] px-2.5 py-1">DEVELOPER PROFILE</span>
                 <span className="rounded-full border border-[#E7C6A8] px-2.5 py-1 tracking-wider">本站作者 / 全栈开发</span>
+                <span className="rounded-full border border-[#E7C6A8] px-2.5 py-1 tracking-wider">网名 Dream👀</span>
               </div>
               <h1 className="vn-serif mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-3xl font-black tracking-tight text-[#3B2A22] sm:text-4xl">
                 {developer.name}
@@ -545,7 +546,7 @@ export default function DeveloperPage() {
       <FadeIn delay={0.4} className="mt-6 md:mt-10">
         <div className="flex flex-col items-center justify-between gap-3 rounded-3xl border border-white/40 bg-white/35 p-4 backdrop-blur-md dark:border-white/10 dark:bg-slate-900/35 sm:flex-row">
           <p className="text-center text-[11px] leading-5 text-slate-500 dark:text-slate-400 sm:text-left">
-            本站由 <span className="font-bold text-[#B4623F]">李贵江</span> 设计与开发 · DeepSeek Harness 协作完成
+            本站由 <span className="font-bold text-[#B4623F]">{developer.nickname}</span> 设计与开发 · DeepSeek Harness 协作完成
             <br className="hidden sm:block" />
             如果你也想做一个属于自己的长期站点，欢迎来找我聊聊。
           </p>

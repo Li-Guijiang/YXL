@@ -72,7 +72,7 @@ export default async function AboutPage() {
                 L
               </span>
               <span>
-                本站由 <span className="font-bold text-[#B4623F] dark:text-[#F0A97A]">{developer.name}</span> 设计开发
+                本站由 <span className="font-bold text-[#B4623F] dark:text-[#F0A97A]">{developer.nickname}</span> 设计开发
               </span>
               <Link
                 href="/developer"
@@ -188,7 +188,7 @@ export default async function AboutPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-bold text-[#3B2A22]">
-                    {developer.name}
+                    {developer.nickname}
                     <span className="ml-2 text-xs font-medium text-[#B06A45]">@{developer.handle}</span>
                   </p>
                   <p className="mt-1 text-xs leading-6 text-[#7A5A44]">
