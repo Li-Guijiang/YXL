@@ -664,3 +664,65 @@ API 已返回最新相册（连用户刚建的 333 都在），页面渲染最�
 
 有了这一版，用户只需 **普通刷新一次（F5）**：导航请求 network-first 拿到新 HTML，新前端会自己注销 SW、
 清缓存并用 `_t` 请求最新数据；如果个别浏览器仍保留旧页面，`Ctrl+Shift+R` 一次即可。
+
+
+---
+
+## 十五、开发者公告 + 开发者档案页（2026-12-14）
+
+### 15.1 需求
+
+- 首页进入后弹出一则「开发者公告」：告诉访客开发者正在筹备一款剧情 RPG 小游戏，视觉小说 /《拣爱》卡通风。
+- 单独一页介绍开发者本人：GitHub（Li-Guijiang）、QQ（599575094）、微信（BlueArchive46BA），内容要完整。
+- 开发者信息还要出现在全站合适位置，避免「不知道这个网站是谁做的」。
+
+### 15.2 实现
+
+**公告弹窗** `components/developer/DeveloperAnnouncement.tsx`
+
+- 视觉小说式场景：黄昏渐变、月亮、星星、长椅、原创 SVG 开发猫（眨眼 / 摇尾 / 抱手柄）、飘落花瓣；
+- 对话框 + 名字牌「李贵江 · 开发者」+ 打字机文字 + 进度点 + 点击继续；
+- 4 段台词，结尾给出「期待一下 / 认识开发者 / 先随便逛逛」；
+- 首次进入首页延迟 4.2s 自动弹出（等欢迎屏结束），关闭后 3 天内不再自动弹出
+  （localStorage key：`yxl-dev-notice-2026-12`，值存时间戳）；
+- `window.dispatchEvent(new CustomEvent("yxl:open-dev-announcement"))` 可手动重开（首页横幅、开发者页、关于页按钮均用它）；
+- 支持 ESC 关闭、点击背景关闭、移动端弹窗（隐藏企划角标避免与标题重叠）。
+
+**开发者页** `/developer`
+
+- Hero：头像、姓名、@Li-Guijiang、职位、简介标签、GitHub / QQ / 微信（一键复制）、20 仓库 / 28 星 / 140 提交三项数据；
+- 关于我 + 终端卡片（whoami / contact.json / status）；
+- 技术栈四组（前端、后端运维、数据算法、3D 设计）；
+- 游戏企划板块 PROJECT YXL-01《拾光 · 学院篇》（暂定名），含玩法标签与「再看一次开发公告」；
+- 开源项目 8 个（DreamAI、YXL、CyberLife、YOLOv8 检测、智能制造、反诈 API、Dream-Space、TSP 算法对比），链接到 GitHub；
+- 本站故事（技术栈 + 迭代说明，含 DeepSeek Harness 协作署名）、时间线、联系我、回到首页。
+
+**全站露出**
+
+- 导航新增「开发者」（Navbar + RadialMenu），桌面 1280 宽度下调整为 `px-1.5 xl:px-2` 不溢出；
+- 首页搜索栏下方新增常驻「开发者企划横幅」（DeveloperSpotlight，可开公告 / 进开发者页）；
+- 页脚新增「设计开发 · 李贵江」链接；
+- 关于页：标题区新增开发者入口 + 正文底部开发者名片；
+- 开发者资料集中在 `data/developer.ts`（数据快照 2026-12-14，来源 GitHub API），页面与公告共用。
+
+### 15.3 视觉参考
+
+- 《拣爱》/《Florence》的童话手绘、暖色调、纸感视觉小说气质（[拣爱 - 维基百科](https://zh.wikipedia.org/wiki/%E6%8B%A3%E7%88%B1)）；
+- WebGAL 网页视觉小说引擎的对话框 / 选项 / 名字牌信息层级（[OpenWebGAL/WebGAL](https://github.com/OpenWebGAL/WebGAL)）；
+- 全部插画（开发猫、场景、花瓣、光影）均为原创 SVG / CSS，不引入任何第三方游戏素材。
+
+### 15.4 头像资源
+
+- `李贵江.jpg` 裁成 360×360 的 `avatar.jpg`（14.8 KB），上传到服务器
+  `/www/wwwroot/yxl/Kirameku/public/images/developer/avatar.jpg`；
+- Next 的 public 目录存在构建期快照问题，和学院图片一样用 Nginx 直供：
+  `/yxl/images/developer/` → alias 到 public 目录，缓存 7 天（见 `migration/nginx/liguijiang.com.conf.with-developer-alias`）。
+
+### 15.5 部署与验证
+
+- 构建产物 BUILD_ID：`hNPcYZy5ppw0fFTRISw_x`；`yxl-frontend` 重启后全部路由 200；
+- `39-developer-e2e.py`：23/23 PASS（桌面弹窗自动出现 / 打字机推进 / 选择按钮 / 跳转开发者页 /
+  姓名与社交信息 / 头像加载 / 游戏企划 / 技术栈 / QQ 复制 / 3 天内不重复 / 横幅重开 / 导航 1280 不溢出 /
+  页脚署名 / 关于页名片 / 移动端弹窗与无横向溢出）；
+- 顺手修复：`PhotoWallPreview.tsx` 历史编码损坏（注释与「暂无照片」文案乱码），已重写为正常 UTF-8；
+- 重新打开公告：开发者页「再看一次开发公告」按钮；或清 localStorage 中 `yxl-dev-notice-2026-12`。

@@ -1,0 +1,437 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Gamepad2, Heart, Sparkles, X } from "lucide-react";
+import DevMascot from "@/components/developer/DevMascot";
+import { gameProject } from "@/data/developer";
+import { useToast } from "@/components/providers/ToastProvider";
+
+const NOTICE_KEY = "yxl-dev-notice-2026-12";
+const SHOW_WINDOW = 3 * 24 * 60 * 60 * 1000; // 3 天内不重复自动弹出
+
+const ORANGE = "#F08A6B";
+
+const LINES = [
+  "喵～欢迎来到杨小丽的专属站点！我是这里的开发者，李贵江。",
+  "偷偷告诉你一个企划：我正把这里的一部分，做成一款可以玩的剧情 RPG 小游戏——代号 PROJECT YXL-01。",
+  "你会陪着杨小丽重走学院的走廊，在光斑和地砖之间捡起被遗忘的记忆碎片，把它们拼成一个只属于她的故事。",
+  "游戏还在企划中，名字先保密。想第一时间玩到的话——先记住这个站点，或者来认识一下我。",
+];
+
+/** 确定性装饰元素，避免 SSR/CSR 随机数差异 */
+const PETALS = [
+  { left: "8%", delay: "0s", duration: "11s", size: 10, rotate: 18, color: "#FFC9C9" },
+  { left: "22%", delay: "3.2s", duration: "13s", size: 7, rotate: -12, color: "#FFD8C2" },
+  { left: "38%", delay: "1.4s", duration: "10s", size: 9, rotate: 30, color: "#FFB3C7" },
+  { left: "54%", delay: "5.1s", duration: "14s", size: 6, rotate: 8, color: "#FFD8C2" },
+  { left: "69%", delay: "2.2s", duration: "12s", size: 11, rotate: -24, color: "#FFC9C9" },
+  { left: "83%", delay: "6.6s", duration: "15s", size: 8, rotate: 14, color: "#FFE0C4" },
+  { left: "92%", delay: "4.2s", duration: "12s", size: 6, rotate: -8, color: "#FFB3C7" },
+];
+
+const STARS = [
+  { left: "16%", top: "16%", size: 3, delay: "0s" },
+  { left: "27%", top: "9%", size: 2, delay: "1.1s" },
+  { left: "41%", top: "20%", size: 2.5, delay: "2.3s" },
+  { left: "55%", top: "12%", size: 3, delay: "0.6s" },
+  { left: "63%", top: "24%", size: 2, delay: "3.1s" },
+  { left: "76%", top: "10%", size: 2.5, delay: "1.7s" },
+  { left: "88%", top: "20%", size: 2, delay: "2.8s" },
+  { left: "34%", top: "30%", size: 2, delay: "4.1s" },
+];
+
+export default function DeveloperAnnouncement() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { addToast } = useToast();
+
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState(0);
+  const [typedCount, setTypedCount] = useState(0);
+  const touchStart = useRef<number | null>(null);
+  const reducedMotion = useRef(false);
+
+  const line = LINES[step] ?? "";
+  const typing = typedCount < line.length;
+  const isLast = step === LINES.length - 1;
+
+  const displayText = useMemo(() => line.slice(0, typedCount), [line, typedCount]);
+
+  const remember = useCallback(() => {
+    try {
+      localStorage.setItem(NOTICE_KEY, String(Date.now()));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  const close = useCallback(
+    (rememberSeen = true) => {
+      if (rememberSeen) remember();
+      setOpen(false);
+    },
+    [remember]
+  );
+
+  const start = useCallback(() => {
+    setStep(0);
+    setTypedCount(0);
+    setOpen(true);
+  }, []);
+
+  // 首次进入首页：等欢迎屏结束后再弹出（3 天内不重复）
+  useEffect(() => {
+    if (pathname !== "/") return;
+    try {
+      reducedMotion.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const saved = Number(localStorage.getItem(NOTICE_KEY) || 0);
+      if (saved && Date.now() - saved < SHOW_WINDOW) return;
+    } catch {
+      /* ignore */
+    }
+    const timer = window.setTimeout(start, 4200);
+    return () => window.clearTimeout(timer);
+  }, [pathname, start]);
+
+  // 手动打开入口（首页横幅 / 开发者页按钮）
+  useEffect(() => {
+    const handler = () => start();
+    window.addEventListener("yxl:open-dev-announcement", handler);
+    return () => window.removeEventListener("yxl:open-dev-announcement", handler);
+  }, [start]);
+
+  // 打字机
+  useEffect(() => {
+    if (!open) return;
+    if (reducedMotion.current) {
+      setTypedCount(line.length);
+      return;
+    }
+    setTypedCount(0);
+    const timer = window.setInterval(() => {
+      setTypedCount((count) => {
+        if (count >= line.length) {
+          window.clearInterval(timer);
+          return count;
+        }
+        return count + 1;
+      });
+    }, 32);
+    return () => window.clearInterval(timer);
+  }, [open, step, line]);
+
+  // 打开时锁定背景滚动 + ESC 关闭
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, close]);
+
+  const advance = useCallback(() => {
+    if (typing) {
+      setTypedCount(line.length);
+      return;
+    }
+    if (!isLast) setStep((s) => s + 1);
+  }, [typing, isLast, line.length]);
+
+  const goDeveloper = useCallback(() => {
+    close();
+    router.push("/developer");
+  }, [close, router]);
+
+  const expectIt = useCallback(() => {
+    close();
+    addToast("success", "谢谢期待！游戏有新进展会第一时间出现在公告里 ♡");
+  }, [addToast, close]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.25 }}
+          className="fixed inset-0 z-[99990] flex items-center justify-center p-3 sm:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="开发者公告"
+        >
+          <div
+            className="absolute inset-0 bg-[#1B1520]/70 backdrop-blur-[6px]"
+            onClick={() => close()}
+          />
+
+          <motion.div
+            initial={{ opacity: 0, y: 28, scale: 0.965 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.97 }}
+            transition={{ type: "spring", stiffness: 260, damping: 26 }}
+            className="relative w-full max-w-[820px] overflow-hidden rounded-[26px] border-2 border-[#F0D9C0] bg-[#FFF7EC] shadow-[0_30px_80px_rgba(28,16,10,0.45)] sm:rounded-[32px]"
+          >
+            {/* ===== 场景 ===== */}
+            <div
+              className="relative h-[238px] overflow-hidden sm:h-[320px]"
+              style={{
+                background:
+                  "linear-gradient(180deg, #2C2438 0%, #584A64 26%, #A97077 54%, #E7A98B 78%, #F6CBA6 100%)",
+              }}
+            >
+              {/* 月亮 */}
+              <div
+                className="absolute right-[13%] top-[13%] h-20 w-20 rounded-full sm:h-24 sm:w-24"
+                style={{
+                  background: "radial-gradient(circle at 34% 32%, #FFF9E6 0%, #FFE3AE 55%, #FFC982 100%)",
+                  boxShadow: "0 0 70px 26px rgba(255,214,160,0.42)",
+                  animation: "vn-glow 6s ease-in-out infinite",
+                }}
+              />
+              {/* 星星 */}
+              {STARS.map((star, i) => (
+                <span
+                  key={i}
+                  className="absolute rounded-full bg-[#FFF3D6]"
+                  style={{
+                    left: star.left,
+                    top: star.top,
+                    width: star.size,
+                    height: star.size,
+                    animation: `vn-twinkle ${3.4 + (i % 4) * 0.7}s ease-in-out ${star.delay} infinite`,
+                  }}
+                />
+              ))}
+              {/* 云霞 */}
+              <div
+                className="absolute left-[54%] top-[18%] h-8 w-40 rounded-full bg-white/25 blur-xl"
+                style={{ animation: "vn-float-slow 9s ease-in-out infinite" }}
+              />
+              <div
+                className="absolute left-[8%] top-[30%] h-10 w-56 rounded-full bg-[#FFD9C2]/20 blur-2xl"
+                style={{ animation: "vn-float-slow 12s ease-in-out 1.5s infinite" }}
+              />
+              {/* 山坡 */}
+              <svg
+                className="absolute bottom-0 left-0 w-full"
+                viewBox="0 0 820 190"
+                preserveAspectRatio="none"
+                aria-hidden
+              >
+                <path
+                  d="M0,128 C110,84 214,124 322,96 C448,62 574,110 688,82 C748,68 790,88 820,76 L820,190 L0,190 Z"
+                  fill="#7C5C70"
+                  opacity="0.55"
+                />
+                <path
+                  d="M0,156 C132,112 258,156 396,126 C548,94 690,146 820,120 L820,190 L0,190 Z"
+                  fill="#4A3950"
+                  opacity="0.9"
+                />
+              </svg>
+
+              {/* 长椅 */}
+              <svg
+                viewBox="0 0 240 96"
+                className="absolute bottom-[52px] right-[8%] w-[170px] sm:right-[12%] sm:w-[220px]"
+                aria-hidden
+              >
+                <g stroke="#3A2A38" strokeWidth="4" strokeLinecap="round">
+                  <path d="M22,30 L206,30" />
+                  <path d="M30,44 L214,44" />
+                  <path d="M38,66 L210,66" />
+                  <path d="M44,66 L44,94" />
+                  <path d="M196,66 L196,94" />
+                  <path d="M44,44 L44,66" />
+                  <path d="M196,44 L196,66" />
+                </g>
+                <g fill="#6C4C55" opacity="0.8">
+                  <rect x="44" y="66" width="10" height="6" rx="2" />
+                  <rect x="150" y="66" width="10" height="6" rx="2" />
+                </g>
+              </svg>
+
+              {/* 花瓣 */}
+              {PETALS.map((petal, i) => (
+                <span
+                  key={i}
+                  className="pointer-events-none absolute top-0 rounded-[60%_40%_55%_45%]"
+                  style={{
+                    left: petal.left,
+                    width: petal.size,
+                    height: petal.size * 0.72,
+                    background: petal.color,
+                    opacity: 0,
+                    animation: `vn-petal ${petal.duration} linear ${petal.delay} infinite`,
+                    transform: `rotate(${petal.rotate}deg)`,
+                  }}
+                />
+              ))}
+
+              {/* 开发猫 */}
+              <div
+                className="absolute bottom-[26px] left-[5%] w-[132px] sm:bottom-[22px] sm:left-[7%] sm:w-[176px]"
+                style={{ animation: "vn-float-slow 5.4s ease-in-out infinite" }}
+              >
+                <DevMascot className="h-auto w-full drop-shadow-[0_18px_24px_rgba(30,16,20,0.35)]" />
+              </div>
+
+              {/* 顶部标签 */}
+              <div className="absolute left-4 top-4 flex flex-col gap-1.5 sm:left-6 sm:top-5">
+                <span
+                  className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold tracking-[0.22em] text-white shadow-lg"
+                  style={{ background: "linear-gradient(100deg,#2E2536,#54405A)" }}
+                >
+                  <Sparkles className="h-3 w-3 text-[#FFD9A8]" />
+                  DEVELOPER&apos;S LETTER
+                </span>
+                <span className="w-fit rounded-full border border-white/25 bg-white/10 px-2.5 py-0.5 text-[10px] tracking-wider text-white/80 backdrop-blur">
+                  开发公告 · 2026.12
+                </span>
+              </div>
+
+              {/* 企划角标（移动端隐藏，避免与左上标签重叠） */}
+              <div
+                className="absolute right-14 top-4 hidden items-center gap-1.5 rounded-full border border-[#FFD3A8]/50 bg-[#2E2536]/80 px-3 py-1.5 text-[10px] font-medium tracking-wider text-[#FFD9AE] shadow-lg backdrop-blur sm:right-20 sm:top-6 sm:flex"
+              >
+                <Gamepad2 className="h-3.5 w-3.5" />
+                {gameProject.codename} · {gameProject.status}
+                <span className="ml-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-[#8BE3C3]" />
+              </div>
+
+              {/* 关闭 */}
+              <button
+                type="button"
+                onClick={() => close()}
+                aria-label="关闭公告"
+                className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white/85 backdrop-blur transition-colors hover:bg-white/25 sm:right-5 sm:top-5"
+              >
+                <X className="h-4.5 w-4.5" />
+              </button>
+            </div>
+
+            {/* ===== 对话框 ===== */}
+            <div className="relative bg-[#FFF7EC] px-3 pb-4 pt-2.5 sm:px-6 sm:pb-6 sm:pt-3">
+              <div className="vn-paper vn-grain pointer-events-none absolute inset-0 opacity-70" />
+
+              <div
+                className="relative cursor-pointer rounded-[20px] border-2 border-[#EBCFAE] bg-white/85 px-4 pb-3.5 pt-5 shadow-[0_14px_34px_rgba(140,84,48,0.13)] backdrop-blur-sm sm:rounded-[24px] sm:px-7 sm:pb-5 sm:pt-6"
+                onClick={advance}
+                onTouchStart={(e) => {
+                  touchStart.current = e.touches[0].clientX;
+                }}
+                onTouchEnd={(e) => {
+                  const startX = touchStart.current;
+                  touchStart.current = null;
+                  if (startX !== null && Math.abs(startX - e.changedTouches[0].clientX) > 48) {
+                    if (!isLast && startX - e.changedTouches[0].clientX > 0) advance();
+                    return;
+                  }
+                  advance();
+                }}
+              >
+                <span className="vn-nameplate absolute -top-3.5 left-4 rounded-full px-3.5 py-1 text-[11px] font-bold tracking-wider text-white sm:left-6">
+                  李贵江 · 开发者
+                </span>
+
+                <p className="vn-serif min-h-[92px] text-[15px] leading-8 text-[#4A3A33] sm:min-h-[104px] sm:text-[17px] sm:leading-9">
+                  {displayText}
+                  {typing && (
+                    <span
+                      className="ml-0.5 inline-block h-4 w-[2px] translate-y-0.5 bg-[#E08A63]"
+                      style={{ animation: "vn-caret 0.9s steps(1) infinite" }}
+                    />
+                  )}
+                </p>
+
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {LINES.map((_, i) => (
+                      <span
+                        key={i}
+                        className="h-1.5 rounded-full transition-all duration-300"
+                        style={{
+                          width: i === step ? 18 : 6,
+                          background: i === step ? ORANGE : "#E4CDB8",
+                        }}
+                      />
+                    ))}
+                    <span className="ml-1.5 text-[10px] tracking-wider text-[#A68B76]">
+                      {gameProject.codename}
+                    </span>
+                  </div>
+                  {!isLast && (
+                    <span className="flex items-center gap-1 text-[11px] text-[#B99A80]">
+                      {typing ? "点击跳过" : "点击继续"}
+                      <motion.span
+                        animate={{ y: [0, 3, 0] }}
+                        transition={{ duration: 1.2, repeat: Infinity }}
+                      >
+                        ▾
+                      </motion.span>
+                    </span>
+                  )}
+                </div>
+
+                {/* 选择 */}
+                <AnimatePresence>
+                  {isLast && !typing && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.3 }}
+                      className="mt-4 flex flex-col gap-2 border-t border-[#EEDCC8] pt-4 sm:flex-row sm:items-center"
+                      onClick={(e) => e.stopPropagation()}
+                      onTouchStart={(e) => e.stopPropagation()}
+                      onTouchEnd={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        onClick={expectIt}
+                        className="vn-choice-primary inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-bold text-white transition-all"
+                      >
+                        <Heart className="h-4 w-4" />
+                        期待一下
+                      </button>
+                      <button
+                        type="button"
+                        onClick={goDeveloper}
+                        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[#E7B98F] bg-white/70 px-5 text-sm font-bold text-[#A65B3E] transition-colors hover:bg-[#FFF1E2]"
+                      >
+                        认识开发者
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => close()}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs text-[#A68B76] transition-colors hover:text-[#7A5A44]"
+                      >
+                        先随便逛逛
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <p className="mt-2.5 text-center text-[10px] leading-4 text-[#B49A85]">
+                只在首次访问时出现 · 关闭后 3 天内不再自动弹出 · 游戏企划进度会在
+                <span className="mx-0.5 text-[#A65B3E]">开发者页</span>
+                持续更新
+              </p>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
