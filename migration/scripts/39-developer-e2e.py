@@ -187,7 +187,7 @@ def main():
         # 模拟旧版留下的 3 天抑制记录，新版本应忽略它
         c.ev("localStorage.setItem('yxl-dev-notice-2026-12', String(Date.now())); sessionStorage.removeItem('yxl-dev-notice-session-v2')")
         c.nav(BASE + "/")
-        ok_popup = c.wait("!!document.querySelector('[role=\"dialog\"]') && document.body.innerText.includes('Dream👀 · 开发者')", 25)
+        ok_popup = c.wait("!!document.querySelector('[role=\"dialog\"]') && document.body.innerText.includes('Dream · 开发者')", 25)
         check("公告自动弹出（不再受旧 3 天规则限制）", ok_popup)
         time.sleep(1.6)
         c.shot("01_popup_line1")
@@ -211,14 +211,14 @@ def main():
         for _ in range(10):
             if c.ev("document.body.innerText.includes('期待一下')"):
                 break
-            c.ev("""(()=>{const el=[...document.querySelectorAll('div')].find(d=>String(d.className).includes('cursor-pointer') && d.textContent.includes('Dream👀')); if(el){el.click(); return true;} return false;})()""")
+            c.ev("""(()=>{const el=[...document.querySelectorAll('div')].find(d=>String(d.className).includes('cursor-pointer') && d.textContent.includes('Dream')); if(el){el.click(); return true;} return false;})()""")
             time.sleep(0.45)
         ok_choices = c.ev("document.body.innerText.includes('期待一下') && document.body.innerText.includes('认识开发者')")
         check("打字机推进 + 出现选择按钮", bool(ok_choices))
         popup_avatar = c.ev("""(()=>{const d=document.querySelector('[role="dialog"]'); return !!d && [...d.querySelectorAll('img')].some(i=>(i.currentSrc||i.src).includes('avatar-moe'));})()""")
         check("公告名字牌使用 Q 版头像（图一）", bool(popup_avatar))
         popup_privacy = c.ev("""(()=>{const d=document.querySelector('[role="dialog"]'); return !!d && !d.innerText.includes('李贵江');})()""")
-        check("公告使用网名 Dream👀 而非真名", bool(popup_privacy))
+        check("公告使用网名 Dream 而非真名", bool(popup_privacy))
         c.shot("02_popup_choices")
 
         # ========== 2. 进入开发者页 ==========
@@ -230,8 +230,8 @@ def main():
         c.shot("03_developer_hero")
         has_name = c.ev("document.body.innerText.includes('李贵江') && document.body.innerText.includes('Li-Guijiang')")
         check("展示姓名与 GitHub 账号", bool(has_name))
-        has_nick = c.ev("document.body.innerText.includes('Dream👀')")
-        check("开发者页标注网名 Dream👀", bool(has_nick))
+        has_nick = c.ev("document.body.innerText.includes('Dream')")
+        check("开发者页标注网名 Dream", bool(has_nick))
         real_count = c.ev("document.body.innerText.split('李贵江').length - 1")
         check("真名全页只出现一次（标题处）", real_count == 1, f"count={real_count}")
         no_school = c.ev("!document.body.innerText.includes('贵州职业技术学院') && !document.body.innerText.includes('信息工程学院')")
@@ -276,7 +276,7 @@ def main():
         check("首页不出现真名", not home_real)
         c.shot("05_home_spotlight")
         check("点击横幅「查看公告」可重开", c.click_text("查看公告"))
-        ok_reopen = c.wait("document.body.innerText.includes('Dream👀 · 开发者')", 10)
+        ok_reopen = c.wait("document.body.innerText.includes('Dream · 开发者')", 10)
         check("公告可手动重新打开", ok_reopen)
         time.sleep(0.8)
         c.shot("06_popup_reopen")
@@ -295,7 +295,7 @@ def main():
           const box=nav[0].closest('div').parentElement; return Math.round(box.getBoundingClientRect().width) - Math.round(box.scrollWidth);})()""")
         c.shot("07_nav_1280")
         check("1280 宽度导航不溢出", (nav_overflow or 0) >= -1, f"diff={nav_overflow}px")
-        footer_ok = c.ev("document.body.innerText.includes('设计开发 · Dream👀')")
+        footer_ok = c.ev("document.body.innerText.includes('设计开发 · Dream')")
         check("页脚显示开发者署名", bool(footer_ok))
 
         # ========== 5. 关于页开发者名片 ==========
@@ -309,8 +309,8 @@ def main():
         check("关于页展示开发者名片", bool(about_ok))
         about_moe = c.ev("""(()=>[...document.images].some(i=>(i.currentSrc||i.src).includes('avatar-moe')))()""")
         check("关于页名片使用图一头像", bool(about_moe))
-        about_nick = c.ev("document.body.innerText.includes('Dream👀')")
-        check("关于页使用网名 Dream👀", bool(about_nick))
+        about_nick = c.ev("document.body.innerText.includes('Dream')")
+        check("关于页使用网名 Dream", bool(about_nick))
         c.ev("window.scrollTo(0, document.body.scrollHeight)")
         time.sleep(0.8)
         c.shot("08_about_devcard")
@@ -321,7 +321,7 @@ def main():
         c.nav(BASE + "/")
         c.ev("sessionStorage.removeItem('yxl-dev-notice-session-v2')")
         c.nav(BASE + "/")
-        ok_m = c.wait("!!document.querySelector('[role=\"dialog\"]') && document.body.innerText.includes('Dream👀 · 开发者')", 30)
+        ok_m = c.wait("!!document.querySelector('[role=\"dialog\"]') && document.body.innerText.includes('Dream · 开发者')", 30)
         time.sleep(1.8)
         check("移动端公告自动弹出", ok_m)
         mobile_board = c.ev("!!document.querySelector('#dev-notice-board')")
@@ -331,7 +331,7 @@ def main():
         for _ in range(10):
             if c.ev("document.body.innerText.includes('期待一下')"):
                 break
-            c.ev("""(()=>{const el=[...document.querySelectorAll('div')].find(d=>String(d.className).includes('cursor-pointer') && d.textContent.includes('Dream👀')); if(el){el.click(); return true;} return false;})()""")
+            c.ev("""(()=>{const el=[...document.querySelectorAll('div')].find(d=>String(d.className).includes('cursor-pointer') && d.textContent.includes('Dream')); if(el){el.click(); return true;} return false;})()""")
             time.sleep(0.4)
         check("移动端公告可推进并出现选择", bool(c.ev("document.body.innerText.includes('期待一下')")))
         c.shot("09b_popup_mobile_choices")

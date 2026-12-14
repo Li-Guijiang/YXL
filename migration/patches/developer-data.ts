@@ -19,7 +19,7 @@ export interface DevSkillGroup {
 
 export const developer = {
   name: "李贵江",
-  nickname: "Dream👀",
+  nickname: "Dream",
   handle: "Li-Guijiang",
   letter: "L",
   role: "全栈开发者 · AI 应用 · 数据与 3D",

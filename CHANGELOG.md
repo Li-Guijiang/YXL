@@ -20,6 +20,16 @@
 
 - `39-developer-e2e.py` 升级为 40 项断言并全部通过；BUILD_ID `_WmIUvHwFxCYE9Xwf3y6e`。
 
+## [1.10.4] - 2026-12-14
+
+### 调整
+
+- 网名统一为 **Dream**（去除 👀）：公告、开发者页、关于页、页脚、metadata 与 GitHub 主页 README 全部同步。
+
+### 验证
+
+- 开发者 E2E 40/40 PASS；站点 BUILD_ID `bBaJj9xZHVcShP9cI7vpU`；GitHub 主页仓库 `Li-Guijiang/Li-Guijiang` 已上线。
+
 ## [1.10.3] - 2026-12-14
 
 ### 调整

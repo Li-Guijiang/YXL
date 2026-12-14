@@ -821,3 +821,11 @@ API 已返回最新相册（连用户刚建的 333 都在），页面渲染最�
 - E2E 升级为 **40/40 PASS**：旧 3 天规则被忽略仍自动弹出、留言板可见、UI 提交成功并即时显示、
   服务端持久化、首页横幅留言数、移动端留言板可见、原有隐私/头像/导航断言全部保留；
 - 测试留言通过 `42-clean-e2e-notice.sh` 清理（按关键词删除）。
+
+
+### 15.9 网名修正：Dream（不带表情）（2026-12-14）
+
+用户说明：真实姓名「李贵江」，英文名「Li-Guijiang」，代码网名/称号统一为 **Dream**，Dream 后面不带 👀。
+- 站点侧：`data/developer.ts` 的 `nickname` 改为 `Dream`，公告名字牌/台词、关于页、页脚、metadata 全部同步；
+- GitHub 个人主页 README 与自托管 SVG（terminal/typing）同步去除表情，GitHub 主页仓库见 `Li-Guijiang/Li-Guijiang`；
+- 开发者 E2E 重新跑通 40/40；线上 BUILD_ID `bBaJj9xZHVcShP9cI7vpU`。

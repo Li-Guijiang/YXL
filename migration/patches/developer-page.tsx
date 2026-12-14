@@ -148,7 +148,7 @@ export default function DeveloperPage() {
               <div className="flex flex-wrap items-center gap-1.5 text-[9px] font-bold tracking-[0.18em] text-[#B06A45] sm:text-[10px]">
                 <span className="rounded-full bg-[#FCE6D2] px-2.5 py-1">DEVELOPER PROFILE</span>
                 <span className="rounded-full border border-[#E7C6A8] px-2.5 py-1 tracking-wider">本站作者 / 全栈开发</span>
-                <span className="rounded-full border border-[#E7C6A8] px-2.5 py-1 tracking-wider">网名 Dream👀</span>
+                <span className="rounded-full border border-[#E7C6A8] px-2.5 py-1 tracking-wider">网名 Dream</span>
               </div>
               <h1 className="vn-serif mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-3xl font-black tracking-tight text-[#3B2A22] sm:text-4xl">
                 {developer.name}
@@ -255,7 +255,7 @@ export default function DeveloperPage() {
               <p>
                 <span className="text-[#8BE3C3]">$</span> whoami
               </p>
-              <p className="text-[#FFB98A]">Dream👀 · Li-Guijiang</p>
+              <p className="text-[#FFB98A]">Dream · Li-Guijiang</p>
               <p>
                 <span className="text-[#8BE3C3]">$</span> cat contact.json
               </p>

@@ -274,7 +274,7 @@ export default function DeveloperAnnouncement() {
       } catch {
         /* ignore */
       }
-      addToast("success", "留言已送达！Dream👀 会看到的 ♡");
+      addToast("success", "留言已送达！Dream 会看到的 ♡");
       window.setTimeout(() => setSentId(null), 2800);
     } catch (e) {
       const detail = e instanceof Error ? e.message : "发送失败，请稍后再试";
@@ -633,7 +633,7 @@ export default function DeveloperAnnouncement() {
                       <MessageCircleHeart className="h-4 w-4 text-[#E77C5C]" />
                       公告留言板
                     </p>
-                    <p className="mt-0.5 text-[10px] text-[#A68B76]">给这条公告留句话，Dream👀 都会看到</p>
+                    <p className="mt-0.5 text-[10px] text-[#A68B76]">给这条公告留句话，Dream 都会看到</p>
                   </div>
                   <motion.span
                     key={count}
